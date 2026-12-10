@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useAuth } from '../../hooks/useAuth.js'
 import { useAsyncData } from '../../hooks/useAsyncData.js'
 import { getProductStats } from '../../services/productService.js'
+import { getNewOrdersCount } from '../../services/adminService.js'
 import { getDemoFlags, setDemoFlag } from '../../services/demoFlags.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 
@@ -50,6 +51,7 @@ function DemoTools() {
 function AdminDashboardPage() {
   const { user } = useAuth()
   const stats = useAsyncData(getProductStats)
+  const newOrders = useAsyncData(getNewOrdersCount)
 
   let indicators
 
@@ -74,6 +76,11 @@ function AdminDashboardPage() {
       { label: 'Total de categorias', value: stats.data.categories },
     ]
 
+    // O indicador de pedidos só aparece quando conseguiu carregar
+    if (newOrders.status === 'success') {
+      items.unshift({ label: 'Pedidos novos', value: newOrders.data })
+    }
+
     indicators = (
       <ul className="stats">
         {items.map((item) => (
@@ -97,11 +104,17 @@ function AdminDashboardPage() {
       {indicators}
 
       <div className="admin__shortcuts">
-        <Link to="/admin/produtos" className="btn">
+        <Link to="/admin/pedidos" className="btn">
+          Ver pedidos
+        </Link>
+        <Link to="/admin/produtos" className="btn btn--secondary">
           Gerenciar produtos
         </Link>
         <Link to="/admin/categorias" className="btn btn--secondary">
           Gerenciar categorias
+        </Link>
+        <Link to="/admin/bairros" className="btn btn--secondary">
+          Bairros e taxas
         </Link>
         <Link to="/admin/produtos/novo" className="btn btn--secondary">
           Cadastrar produto

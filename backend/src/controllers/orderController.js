@@ -54,7 +54,7 @@ export async function createOrder(req, res) {
     errors.observacao = 'A observação deve ter no máximo 200 caracteres.'
 
   if (!PAYMENTS.includes(body.pagamento)) {
-    errors.pagamento = 'Escolha a forma de pagamento (Pix ou cartão).'
+    errors.pagamento = 'Escolha a forma de pagamento (Pix, cartão ou dinheiro).'
   }
 
   // Bairro: precisa existir e estar ativo (a taxa vem do cadastro dele)

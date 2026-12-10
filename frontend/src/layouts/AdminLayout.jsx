@@ -28,13 +28,22 @@ function AdminLayout() {
                 </NavLink>
               </li>
               <li>
+                <NavLink to="/admin/pedidos">Pedidos</NavLink>
+              </li>
+              <li>
                 <NavLink to="/admin/produtos">Produtos</NavLink>
               </li>
               <li>
                 <NavLink to="/admin/categorias">Categorias</NavLink>
               </li>
               <li>
-                <NavLink to="/admin/configuracoes">Configurações</NavLink>
+                <NavLink to="/admin/bairros">Bairros</NavLink>
+              </li>
+              <li>
+                <NavLink to="/admin/loja">Dados da loja</NavLink>
+              </li>
+              <li>
+                <NavLink to="/admin/configuracoes">Imagens</NavLink>
               </li>
               <li>
                 <Link to="/">Ver loja</Link>

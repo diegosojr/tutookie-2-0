@@ -1,0 +1,103 @@
+/* PAINEL: pedidos, bairros e dados da loja. */
+
+/* Com mais links no menu do painel, eles quebram de linha em telas estreitas */
+.admin__nav {
+  flex-wrap: wrap;
+}
+
+.admin-table__actions {
+  flex-wrap: wrap;
+}
+
+.admin-section {
+  margin-top: var(--space-6);
+}
+
+/* Cores extras das etiquetas de status do pedido */
+.status-tag--new {
+  background: #fff1de;
+  color: #8f4f14;
+}
+
+.status-tag--info {
+  background: #e6eefb;
+  color: #1d3f7a;
+}
+
+/* Cadastro de bairros em lote */
+.bulk-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.bulk-form .form-alert {
+  margin: 0;
+}
+
+.bulk-form .btn {
+  justify-self: start;
+}
+
+/* Detalhe do pedido */
+.details-grid {
+  display: grid;
+  gap: var(--space-6);
+  margin-block: var(--space-6);
+}
+
+@media (min-width: 48rem) {
+  .details-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.detail-card {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+  padding: var(--space-6);
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.details-grid .detail-card {
+  margin-top: 0;
+  align-content: start;
+}
+
+.detail-card h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.detail-card .btn {
+  justify-self: start;
+}
+
+.detail-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.detail-list dt {
+  color: #555760;
+  font-size: 0.8125rem;
+}
+
+.detail-list dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.status-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.detail-card .form-alert {
+  margin: 0;
+}

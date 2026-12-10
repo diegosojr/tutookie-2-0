@@ -20,6 +20,11 @@ import AdminProductsPage from './pages/admin/AdminProductsPage.jsx'
 import AdminProductFormPage from './pages/admin/AdminProductFormPage.jsx'
 import AdminCategoriesPage from './pages/admin/AdminCategoriesPage.jsx'
 import AdminCategoryFormPage from './pages/admin/AdminCategoryFormPage.jsx'
+import AdminOrdersPage from './pages/admin/AdminOrdersPage.jsx'
+import AdminOrderDetailPage from './pages/admin/AdminOrderDetailPage.jsx'
+import AdminNeighborhoodsPage from './pages/admin/AdminNeighborhoodsPage.jsx'
+import AdminNeighborhoodFormPage from './pages/admin/AdminNeighborhoodFormPage.jsx'
+import AdminStorePage from './pages/admin/AdminStorePage.jsx'
 import AdminSettingsPage from './pages/admin/AdminSettingsPage.jsx'
 
 function App() {
@@ -62,6 +67,18 @@ function App() {
             path="/admin/categorias/:id/editar"
             element={<AdminCategoryFormPage />}
           />
+          <Route path="/admin/pedidos" element={<AdminOrdersPage />} />
+          <Route path="/admin/pedidos/:id" element={<AdminOrderDetailPage />} />
+          <Route path="/admin/bairros" element={<AdminNeighborhoodsPage />} />
+          <Route
+            path="/admin/bairros/novo"
+            element={<AdminNeighborhoodFormPage />}
+          />
+          <Route
+            path="/admin/bairros/:id/editar"
+            element={<AdminNeighborhoodFormPage />}
+          />
+          <Route path="/admin/loja" element={<AdminStorePage />} />
           <Route path="/admin/configuracoes" element={<AdminSettingsPage />} />
         </Route>
       </Route>
