@@ -1,3 +1,5 @@
+// Transformam os registros do banco no formato que a API devolve.
+// (Assim a senha nunca sai na resposta.)
 const plain = (doc) => (typeof doc.toObject === 'function' ? doc.toObject() : doc)
 
 export function toUser(user) {
@@ -5,9 +7,14 @@ export function toUser(user) {
   return { id: String(u._id), nome: u.nome, email: u.email, perfil: u.perfil }
 }
 
-export function toCategory(category) {
+export function toCategory(category, totalProdutos) {
   const c = plain(category)
-  return { id: String(c._id), nome: c.nome, descricao: c.descricao ?? '' }
+  return {
+    id: String(c._id),
+    nome: c.nome,
+    descricao: c.descricao ?? '',
+    ...(totalProdutos !== undefined ? { totalProdutos } : {}),
+  }
 }
 
 export function toProduct(product) {

@@ -1,0 +1,184 @@
+import mongoose from 'mongoose'
+import Product from '../models/Product.js'
+import Category from '../models/Category.js'
+import { httpError } from '../utils/httpError.js'
+import { assertValidId } from '../utils/validateId.js'
+import { toProduct } from '../utils/serializers.js'
+import { normalizeText, escapeRegex } from '../utils/text.js'
+
+const COLLATION = { locale: 'pt', strength: 1 }
+const NOT_FOUND = 'Produto não encontrado.'
+const DEFAULT_LIMIT = 8
+const MAX_LIMIT = 50
+
+
+function buildFilter(query) {
+  const filter = {}
+
+  const q = typeof query.q === 'string' ? normalizeText(query.q.trim()) : ''
+  if (q) filter.busca = { $regex: escapeRegex(q) }
+
+  if (query.categoria) {
+    if (
+      typeof query.categoria !== 'string' ||
+      !mongoose.isObjectIdOrHexString(query.categoria)
+    ) {
+      throw httpError(400, 'Categoria inválida.')
+    }
+    filter.categoria = query.categoria
+  }
+
+  if (query.disponivel === 'sim') filter.disponivel = true
+  if (query.disponivel === 'nao') filter.disponivel = false
+
+  // Promoção válida: preço promocional maior que zero e menor que o preço
+  if (query.promo === '1') {
+    filter.$expr = {
+      $and: [
+        { $gt: ['$precoPromocional', 0] },
+        { $lt: ['$precoPromocional', '$preco'] },
+      ],
+    }
+  }
+
+  // Destaques: disponíveis e com etiqueta
+  if (query.destaque === '1') {
+    filter.etiqueta = { $ne: '' }
+    filter.disponivel = true
+  }
+
+  return filter
+}
+
+// Só aceita os campos permitidos (o "categoriaId" do formulário vira "categoria")
+function pickFields(body = {}) {
+  const data = {}
+  const fields = [
+    'nome',
+    'descricao',
+    'preco',
+    'precoPromocional',
+    'imagem',
+    'etiqueta',
+    'disponivel',
+  ]
+  for (const field of fields) {
+    if (body[field] !== undefined) data[field] = body[field]
+  }
+  if (body.categoriaId !== undefined) data.categoria = body.categoriaId
+  return data
+}
+
+// A categoria informada precisa existir (senão, erro 400).
+async function ensureCategoryExists(categoriaId) {
+  if (categoriaId === undefined || categoriaId === null || categoriaId === '') {
+    return // a falta da categoria é tratada pela validação do modelo
+  }
+
+  const valid =
+    typeof categoriaId === 'string' && mongoose.isObjectIdOrHexString(categoriaId)
+  const exists = valid && (await Category.exists({ _id: categoriaId }))
+
+  if (!exists) {
+    throw httpError(400, 'Dados inválidos. Corrija os campos indicados.', {
+      categoriaId: 'Selecione uma categoria válida.',
+    })
+  }
+}
+
+// Regra: não pode haver dois produtos com o mesmo nome (erro 409).
+async function ensureUniqueName(nome, ignoreId) {
+  const name = typeof nome === 'string' ? nome.trim() : ''
+  if (!name) return
+
+  const filter = { nome: name }
+  if (ignoreId) filter._id = { $ne: ignoreId }
+
+  const exists = await Product.findOne(filter).collation(COLLATION)
+  if (exists) {
+    throw httpError(409, 'Já existe um produto com esse nome.', {
+      nome: 'Já existe um produto com esse nome.',
+    })
+  }
+}
+
+// GET /api/produtos?q=&categoria=&promo=1&disponivel=&destaque=&pagina=&limite=
+export async function listProducts(req, res) {
+  const filter = buildFilter(req.query)
+
+  const limit = Math.min(
+    Math.max(parseInt(req.query.limite, 10) || DEFAULT_LIMIT, 1),
+    MAX_LIMIT,
+  )
+
+  const total = await Product.countDocuments(filter)
+  const totalPages = Math.max(1, Math.ceil(total / limit))
+  const page = Math.min(
+    Math.max(parseInt(req.query.pagina, 10) || 1, 1),
+    totalPages,
+  )
+
+  const products = await Product.find(filter)
+    .sort({ createdAt: 1, _id: 1 })
+    .skip((page - 1) * limit)
+    .limit(limit)
+    .populate('categoria', 'nome')
+
+  res.json({
+    data: products.map(toProduct),
+    page,
+    limit,
+    total,
+    totalPages,
+  })
+}
+
+// GET /api/produtos/:id
+export async function getProduct(req, res) {
+  assertValidId(req.params.id, NOT_FOUND)
+  const product = await Product.findById(req.params.id).populate(
+    'categoria',
+    'nome',
+  )
+  if (!product) throw httpError(404, NOT_FOUND)
+
+  res.json(toProduct(product))
+}
+
+// POST /api/produtos (somente admin)
+export async function createProduct(req, res) {
+  const data = pickFields(req.body)
+  await ensureCategoryExists(data.categoria)
+  await ensureUniqueName(data.nome)
+
+  const product = await Product.create(data)
+  await product.populate('categoria', 'nome')
+
+  res.status(201).json(toProduct(product))
+}
+
+// PUT /api/produtos/:id (somente admin)
+export async function updateProduct(req, res) {
+  assertValidId(req.params.id, NOT_FOUND)
+  const product = await Product.findById(req.params.id)
+  if (!product) throw httpError(404, NOT_FOUND)
+
+  const data = pickFields(req.body)
+  if (data.categoria !== undefined) await ensureCategoryExists(data.categoria)
+  if (data.nome !== undefined) await ensureUniqueName(data.nome, product._id)
+
+  product.set(data)
+  await product.save()
+  await product.populate('categoria', 'nome')
+
+  res.json(toProduct(product))
+}
+
+// DELETE /api/produtos/:id (somente admin)
+export async function deleteProduct(req, res) {
+  assertValidId(req.params.id, NOT_FOUND)
+  const product = await Product.findByIdAndDelete(req.params.id)
+  if (!product) throw httpError(404, NOT_FOUND)
+
+  res.status(204).send()
+}

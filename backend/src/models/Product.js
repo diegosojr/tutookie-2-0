@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { normalizeText } from '../utils/text.js'
 
 export const TAGS = ['', 'Novidade', 'Mais pedido', 'Destaque']
 
@@ -25,18 +26,7 @@ const productSchema = new mongoose.Schema(
       min: [0.01, 'O preço deve ser maior que zero.'],
       max: [9999.99, 'O preço deve ser de no máximo R$ 9.999,99.'],
     },
-    precoPromocional: {
-      type: Number,
-      default: null,
-      validate: {
-        validator(value) {
-          if (value === null || value === undefined) return true
-          return value > 0 && value < this.preco
-        },
-        message:
-          'O preço promocional deve ser maior que zero e menor que o preço original.',
-      },
-    },
+    precoPromocional: { type: Number, default: null },
     imagem: {
       type: String,
       default: '',
@@ -57,9 +47,27 @@ const productSchema = new mongoose.Schema(
       default: '',
     },
     disponivel: { type: Boolean, default: true },
+    busca: { type: String, select: false },
   },
   { timestamps: true },
 )
+
+productSchema.pre('validate', function () {
+  this.busca = normalizeText(`${this.nome ?? ''} ${this.descricao ?? ''}`)
+
+  const promo = this.precoPromocional
+  if (
+    promo !== null &&
+    promo !== undefined &&
+    this.preco !== undefined &&
+    !(promo > 0 && promo < this.preco)
+  ) {
+    this.invalidate(
+      'precoPromocional',
+      'O preço promocional deve ser maior que zero e menor que o preço original.',
+    )
+  }
+})
 
 // Nome único (ignora maiúsculas e acentos). Duplicado = erro 409.
 productSchema.index(

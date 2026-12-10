@@ -3,12 +3,15 @@ const DUPLICATE_MESSAGES = {
   email: 'Já existe uma conta com esse e-mail.',
 }
 
+// Todo erro do servidor passa por aqui e vira uma resposta organizada.
 export default function errorHandler(err, req, res, next) {
- 
+  // 400 - dados inválidos 
   if (err.name === 'ValidationError' && err.errors) {
     const errors = {}
     for (const [field, detail] of Object.entries(err.errors)) {
-      errors[field] =
+      // No formulário, o campo da categoria se chama "categoriaId"
+      const key = field === 'categoria' ? 'categoriaId' : field
+      errors[key] =
         detail.name === 'CastError'
           ? 'Valor inválido para este campo.'
           : detail.message
@@ -32,14 +35,12 @@ export default function errorHandler(err, req, res, next) {
     return res.status(409).json({ message, errors })
   }
 
-  
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ message: 'O corpo da requisição não é um JSON válido.' })
   }
   if (err.type === 'entity.too.large') {
     return res.status(413).json({ message: 'A requisição é grande demais. Envie uma imagem menor.' })
   }
-
 
   const status = err.status || 500
   if (status >= 500) console.error(err)
