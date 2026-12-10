@@ -1,0 +1,70 @@
+import mongoose from 'mongoose'
+
+export const TAGS = ['', 'Novidade', 'Mais pedido', 'Destaque']
+
+// Produto: cada produto pertence a UMA categoria (campo "categoria").
+const productSchema = new mongoose.Schema(
+  {
+    nome: {
+      type: String,
+      required: [true, 'Informe o nome do produto.'],
+      trim: true,
+      minlength: [3, 'O nome deve ter pelo menos 3 caracteres.'],
+      maxlength: [80, 'O nome deve ter no máximo 80 caracteres.'],
+    },
+    descricao: {
+      type: String,
+      required: [true, 'Informe a descrição do produto.'],
+      trim: true,
+      minlength: [10, 'A descrição deve ter pelo menos 10 caracteres.'],
+      maxlength: [300, 'A descrição deve ter no máximo 300 caracteres.'],
+    },
+    preco: {
+      type: Number,
+      required: [true, 'Informe o preço.'],
+      min: [0.01, 'O preço deve ser maior que zero.'],
+      max: [9999.99, 'O preço deve ser de no máximo R$ 9.999,99.'],
+    },
+    precoPromocional: {
+      type: Number,
+      default: null,
+      validate: {
+        validator(value) {
+          if (value === null || value === undefined) return true
+          return value > 0 && value < this.preco
+        },
+        message:
+          'O preço promocional deve ser maior que zero e menor que o preço original.',
+      },
+    },
+    imagem: {
+      type: String,
+      default: '',
+      maxlength: [800000, 'A imagem é muito grande. Envie uma imagem menor.'],
+      match: [
+        /^(data:image\/(jpeg|png|webp);base64,|https?:\/\/)/,
+        'A imagem deve ser um arquivo JPG, PNG ou WebP, ou um link http(s).',
+      ],
+    },
+    categoria: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Category',
+      required: [true, 'Selecione uma categoria.'],
+    },
+    etiqueta: {
+      type: String,
+      enum: { values: TAGS, message: 'Selecione uma etiqueta válida.' },
+      default: '',
+    },
+    disponivel: { type: Boolean, default: true },
+  },
+  { timestamps: true },
+)
+
+// Nome único (ignora maiúsculas e acentos). Duplicado = erro 409.
+productSchema.index(
+  { nome: 1 },
+  { unique: true, collation: { locale: 'pt', strength: 1 } },
+)
+
+export default mongoose.model('Product', productSchema)
