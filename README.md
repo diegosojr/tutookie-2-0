@@ -1,568 +1,285 @@
 # Tutookie 2.0 — Plataforma de Catálogo e Gerenciamento de Produtos
 
-Frontend da **Fase 1** do projeto da disciplina **Criar Serviços Web com REST**:
-uma aplicação React com uma **loja virtual** para clientes e um **painel
-administrativo** para gerenciar produtos e a identidade visual da loja, criada
-para a marca **Tutookie Cookies** (Campina Grande — Paraíba).
+Aplicação web completa (**banco de dados + backend + frontend**) desenvolvida na
+disciplina **Criar Serviços Web com REST** (Fase 2). É a loja virtual e o painel
+administrativo da marca **Tutookie Cookies** (Campina Grande — Paraíba): clientes
+consultam o catálogo e criam conta; o administrador gerencia **produtos** e
+**categorias**.
 
-> **Versão acadêmica (Fase 1).** Os dados são simulados e ficam no navegador.
-> O backend com API REST e banco de dados está previsto para a Fase 2.
-> Veja as [limitações](#limitações-da-versão-acadêmica).
-
-## Sumário
-
-1. [Identificação](#identificação)
-2. [Início rápido](#início-rápido)
-3. [Checklist da Fase 1](#checklist-da-fase-1)
-4. [Definição da aplicação](#definição-da-aplicação)
-5. [Mapa de rotas](#mapa-de-rotas)
-6. [Modelagem de dados e regras de negócio](#modelagem-de-dados)
-7. [Tecnologias e estrutura de pastas](#tecnologias)
-8. [Wireframes](#wireframes)
-9. [Validações dos formulários](#validações-dos-formulários)
-10. [Estados de carregamento, erro e vazio](#estados-de-carregamento-erro-e-vazio)
-11. [Acessibilidade e responsividade](#acessibilidade-e-responsividade)
-12. [Identidade visual e configurações da loja](#identidade-visual-e-configurações-da-loja)
-13. [Credenciais demonstrativas](#credenciais-demonstrativas-fictícias)
-14. [Limitações da versão acadêmica](#limitações-da-versão-acadêmica)
-15. [Preparação para API REST](#preparação-para-integração-futura-com-api-rest)
-16. [Próximos passos (Fase 2)](#próximos-passos-fase-2)
-17. [Roteiro de verificação](#roteiro-de-verificação-passo-a-passo)
-18. [Histórico do desenvolvimento](#histórico-do-desenvolvimento)
+- **Frontend:** React + Vite (JavaScript), React Router, Context API.
+- **Backend:** Node.js + Express, API REST com autenticação JWT e autorização por perfil.
+- **Banco de dados:** MongoDB (MongoDB Atlas) com Mongoose.
+- **Documentação da API:** Swagger em `http://localhost:3000/docs`.
 
 ## Identificação
 
 | | |
 |---|---|
-| **Nome completo** | [DIEGO SILVA OLIVEIRA JÚNIOR] |
-| **E-mail** | [diego.junior@mais unifacisa.com.br] |
-| **Responsabilidade** | Desenvolvimento individual (todos os commits são do próprio estudante) |
-| **Repositório** | [https://github.com/diegosojr/tutookie-2-0.git] |
+| **Responsabilidade** | Trabalho individual (confirmado com a professora) |
+| **Integrante** | Diego Silva Oliveira Júnior |
+| **E-mail de contato** | diego.junior@maisunifacisa.com.br |
+| **Repositório** | https://github.com/diegosojr/tutookie-2-0 |
 
-## Início rápido
+## Problema que resolve
 
-**Requisitos:** [Node.js](https://nodejs.org) 20.19 ou superior (versão LTS
-recomendada) e Git.
+A Tutookie, uma marca de cookies artesanais, precisa apresentar seus produtos de
+forma moderna e manter o catálogo atualizado **sem alterar o código**. O sistema
+separa a vitrine (clientes) da área de gestão (administrador), guarda os dados em
+um banco de dados e protege as ações de gestão por perfil de acesso.
 
-```bash
-git clone [LINK-DO-REPOSITORIO].git
-cd tutookie-2-0
-npm install
-npm run dev
-```
+**Quem usa:** clientes (consultam produtos, promoções e criam conta) e o
+administrador (cadastra, edita e exclui produtos e categorias).
 
-Abra o endereço exibido no terminal (normalmente `http://localhost:5173`).
-
-**Para entrar como administrador:** abra `/login` e digite
-`admin@tutookie.test` / `admin123` (credenciais fictícias).
-**Para entrar como cliente:** na mesma tela, clique em **Entrar como cliente**.
-
-Outros comandos:
-
-```bash
-npm run build     # gera a versão de produção
-npm run preview   # visualiza a versão de produção
-npm run lint      # verifica a qualidade do código
-```
-
-## Checklist da Fase 1
-
-| # | Requisito da professora | Onde está / como verificar |
-|---|---|---|
-| 1 | Projeto React com Vite funcionando sem erros | `npm install` e `npm run dev`; também passam `npm run lint` e `npm run build` |
-| 2 | Pelo menos 5 rotas, com rota dinâmica e 404 | [Mapa de rotas](#mapa-de-rotas): 11 rotas, 2 dinâmicas (`/produto/:id` e `/admin/produtos/:id/editar`) e a página 404 (`*`) |
-| 3 | Login com Context API, diferenciando administrador e usuário comum | `AuthProvider` + `ProtectedRoute`. Cliente em `/admin` vai para "Acesso negado" |
-| 4 | Listagem de produtos com filtros e paginação | `/produtos` (busca, categoria, promoções, 8 por página) e `/admin/produtos` (6 por página) |
-| 5 | Formulários com validação e mensagens claras | Login e cadastro/edição de produto: [validações](#validações-dos-formulários) |
-| 6 | Estados de carregamento, erro e lista vazia | [Tabela de estados](#estados-de-carregamento-erro-e-vazio); botões de simulação no Dashboard do admin |
-| 7 | CSS responsivo e acessível, com navegação por teclado | [Acessibilidade e responsividade](#acessibilidade-e-responsividade) |
-| 8 | Repositório Git com histórico de commits | Aba **Commits** do GitHub |
-
-## Definição da aplicação
-
-**Nome do sistema:** Tutookie 2.0 — Plataforma de Catálogo e Gerenciamento de Produtos.
-
-**Problema que resolve:** a Tutookie, uma marca de cookies artesanais, precisa
-apresentar seus produtos de forma moderna e manter o catálogo e a identidade
-visual atualizados **sem depender de alterações no código**. O sistema separa a
-vitrine (clientes) da área de gestão (administrador).
-
-**Público-alvo:**
-- Clientes que querem conhecer os sabores, buscar produtos e ver promoções.
-- O administrador (dono da loja), que cadastra produtos e configura a loja.
-
-**Contexto de utilização:** acesso principalmente por celular (redes sociais e
-compartilhamento de links), mas também por computador e tablet.
-
-**Objetivos e funcionalidades**
-
-Loja (pública):
-- Página inicial com banner, apresentação e produtos em destaque.
-- Barra de categorias em todas as páginas da loja.
-- Catálogo com busca por texto, filtro por categoria, filtro de promoções e paginação.
-- Página individual do produto, com preço, desconto e disponibilidade.
-- Página de promoções.
-- Login para cliente e administrador.
-
-Painel administrativo (somente perfil `admin`):
-- Dashboard com indicadores calculados a partir dos dados cadastrados.
-- Listagem de produtos com filtros e paginação.
-- Cadastro e edição de produtos, com validação e envio de imagem.
-- Exclusão com confirmação.
-- Configurações da loja: envio de logomarca, banner e ícone da aba.
-- Ferramentas para demonstrar os estados de erro e de lista vazia.
-
-## Mapa de rotas
-
-| Rota | Página | Acesso |
-|---|---|---|
-| `/` | Página inicial | Pública |
-| `/produtos` | Catálogo (busca, filtros e paginação) | Pública |
-| `/produto/:id` | Detalhes do produto (**rota dinâmica**) | Pública |
-| `/promocoes` | Promoções | Pública |
-| `/login` | Login e conta | Pública |
-| `/acesso-negado` | Aviso de acesso negado | Pública |
-| `/admin` | Dashboard | Somente `admin` |
-| `/admin/produtos` | Gerenciamento de produtos | Somente `admin` |
-| `/admin/produtos/novo` | Cadastro de produto | Somente `admin` |
-| `/admin/produtos/:id/editar` | Edição de produto (**rota dinâmica**) | Somente `admin` |
-| `/admin/configuracoes` | Configurações da loja (logomarca, banner e ícone) | Somente `admin` |
-| `*` | Página 404 | Pública |
-
-Os filtros do catálogo ficam na URL: `/produtos?q=texto&categoria=id&promo=1&pagina=2`.
-
-## Modelagem de dados
-
-### Produto
-
-| Campo | Tipo | Descrição |
-|---|---|---|
-| `id` | texto | Identificador único |
-| `nome` | texto | Nome do produto |
-| `descricao` | texto | Descrição do produto |
-| `preco` | número | Preço original (R$) |
-| `precoPromocional` | número ou `null` | Preço com desconto, quando existir |
-| `imagem` | texto | Imagem do produto (vazio = sem imagem) |
-| `categoriaId` | texto | Categoria do produto (chave estrangeira) |
-| `etiqueta` | texto | `Novidade`, `Mais pedido`, `Destaque` ou vazio |
-| `disponivel` | booleano | Disponibilidade para venda |
-
-### Categoria
-
-| Campo | Tipo | Descrição |
-|---|---|---|
-| `id` | texto | Identificador único |
-| `nome` | texto | Nome da categoria |
-| `descricao` | texto | Descrição da categoria |
-
-### Usuário
-
-| Campo | Tipo | Descrição |
-|---|---|---|
-| `id` | texto | Identificador único |
-| `nome` | texto | Nome do usuário |
-| `email` | texto | E-mail de acesso |
-| `perfil` | texto | `admin` ou `cliente` (perfil de acesso) |
-
-### Relacionamento
+## Entidades e relacionamento
 
 ```text
 Categoria 1 ────────< N Produto
-(uma categoria contém vários produtos; cada produto pertence a uma categoria)
+(uma categoria possui vários produtos; cada produto pertence a uma categoria)
+
+Usuário (perfil: admin ou cliente)
 ```
 
-### Regras de negócio
+| Entidade | Campos |
+|---|---|
+| **Categoria** | `nome` (único), `descricao` |
+| **Produto** | `nome` (único), `descricao`, `preco`, `precoPromocional`, `imagem`, `categoria` (referência), `etiqueta`, `disponivel` |
+| **Usuário** | `nome`, `email` (único), `senha` (guardada com hash), `perfil` |
 
-1. **Preço válido:** o preço deve ser maior que zero (e de no máximo R$ 9.999,99).
-2. **Categoria obrigatória:** todo produto pertence a uma categoria existente.
-3. **Promoção válida:** o preço promocional, se informado, deve ser maior que zero
-   e **menor** que o preço original. Caso contrário, o produto não é considerado
-   em promoção.
-4. **Desconto:** o percentual é calculado automaticamente
-   (`(1 − preço promocional ÷ preço) × 100`, arredondado).
-5. **Promoções (página):** listam apenas produtos disponíveis com promoção válida.
-6. **Destaques (página inicial):** até 4 produtos disponíveis que tenham etiqueta.
-7. **Permissões:** somente o perfil `admin` acessa `/admin` e suas subrotas. Um
-   cliente autenticado é redirecionado para `/acesso-negado`; quem não está
-   autenticado é redirecionado para `/login`.
-8. **Exclusão:** exige confirmação do administrador.
+## Requisitos da entrega e onde estão
 
-## Tecnologias
+| Requisito | Onde está / como verificar |
+|---|---|
+| CRUD de 2 entidades relacionadas | Produtos e Categorias: painel admin (`/admin/produtos` e `/admin/categorias`) e API (`/api/produtos`, `/api/categorias`) |
+| Autenticação | Cadastro (`/cadastro`), login (`/login`) e logout; API `POST /api/auth/register` e `POST /api/auth/login` |
+| Autorização por perfil | Rotas e botões do admin escondidos para cliente no front; a API devolve **401** (sem login) e **403** (cliente) |
+| Validações no backend | Erros **400** e **409** com mensagens por campo, exibidos nos formulários |
+| Listagem com filtros e paginação | `/produtos` (front) e `GET /api/produtos` (busca, categoria, promoção, página) |
+| Dados no MongoDB | Coleções `categories`, `products` e `users` no banco `tutookie` |
+| Swagger | `http://localhost:3000/docs` |
+| `.env` fora do repositório | Apenas `.env.example` versionado (backend e frontend) |
 
-- **React** e **Vite** (JavaScript).
-- **React Router** (`react-router`): rotas, rota dinâmica, rotas aninhadas com
-  layouts e proteção por perfil.
-- **Context API**: autenticação e perfil do usuário.
-- **CSS tradicional** responsivo, com variáveis (tokens de design) e abordagem
-  *mobile first*.
-- **Fontsource**: fontes Fraunces (títulos) e DM Sans (textos) hospedadas no projeto.
-- **ESLint**: verificação de qualidade do código.
-- **Git e GitHub**: controle de versão.
-
-As versões exatas estão no arquivo `package.json`.
-
-### Estrutura de pastas
+## Estrutura do repositório
 
 ```text
 tutookie-2-0/
-├── public/
-│   └── images/         logo.png, banner.jpg, mascote.png (imagens padrão da marca)
-├── src/
-│   ├── components/     Header, CategoryNav, HeroBanner, Footer, MobileTabBar,
-│   │                   ProductCard, ProductForm, Pagination, StatusMessage,
-│   │                   ConfirmDialog
-│   ├── contexts/       AuthContext, AuthProvider
-│   ├── data/           categories.js, products.js (dados simulados iniciais)
-│   ├── hooks/          useAuth, useAsyncData, useRouteTitle, useFavicon
-│   ├── layouts/        PublicLayout, AdminLayout
-│   ├── pages/
-│   │   ├── public/     Home, Catalog, ProductDetail, Promotions, Login,
-│   │   │               AccessDenied, NotFound
-│   │   └── admin/      Dashboard, Products, ProductForm, Settings
-│   ├── routes/         ProtectedRoute
-│   ├── services/       productService, authService, settingsService
-│   ├── styles/         tokens, base, layout, components, forms, home, catalog,
-│   │                   product, auth, admin, product-form, store, category-nav
-│   ├── utils/          format, text, product, productValidation, image
-│   ├── App.jsx
-│   └── main.jsx
-├── index.html
-├── package.json
+├── backend/
+│   ├── src/
+│   │   ├── config/         conexão com o MongoDB
+│   │   ├── controllers/    regras de cada rota (auth, categorias, produtos)
+│   │   ├── docs/           documentação Swagger (OpenAPI)
+│   │   ├── middlewares/    authenticate (401), authorize (403), errorHandler (400/409...)
+│   │   ├── models/         Category, Product, User (Mongoose)
+│   │   ├── routes/         authRoutes, categoryRoutes, productRoutes
+│   │   ├── utils/          funções de apoio
+│   │   ├── app.js          configuração do Express
+│   │   ├── seed.js         dados iniciais
+│   │   └── server.js       inicialização
+│   ├── .env.example
+│   └── package.json
+├── frontend/
+│   ├── public/images/      logomarca, banner e ícone padrão
+│   ├── src/
+│   │   ├── components/     Header, CategoryNav, ProductCard, ProductForm, Pagination...
+│   │   ├── contexts/       AuthContext e AuthProvider (Context API)
+│   │   ├── hooks/          useAuth, useAsyncData, useRouteTitle, useFavicon
+│   │   ├── layouts/        PublicLayout, AdminLayout
+│   │   ├── pages/          public/ e admin/
+│   │   ├── routes/         ProtectedRoute
+│   │   ├── services/       api, authService, productService (chamadas à API)
+│   │   ├── styles/ e utils/
+│   │   ├── App.jsx e main.jsx
+│   ├── .env.example
+│   └── package.json
 └── README.md
 ```
 
-## Wireframes
+## Como executar
 
-**Página inicial (computador)**
+**Requisitos:** Node.js 20.19 ou superior (LTS recomendado), Git e uma conta
+gratuita no [MongoDB Atlas](https://www.mongodb.com/atlas) (ou um MongoDB local).
 
-```text
-┌──────────────────────────────────────────────────────────────┐
-│           Início    Produtos    Promoções    Entrar          │
-├──────────────────────────────────────────────────────────────┤
-│  [Todos] [Cookies Premium] [Tradicional] [Mini Torta] [...]  │
-│                                                              │
-│       ╭──────────────────────────────────────────────╮       │
-│       │                                              │       │
-│       │        Banner da loja (centralizado,         │       │
-│       │        bordas arredondadas)                  │       │
-│       ╰──────────────────────────────────────────────╯       │
-│                                                              │
-│                  CAMPINA GRANDE — PARAÍBA                    │
-│                    Cookies artesanais                        │
-│             [Ver produtos]  [Ver promoções]                  │
-│                                                              │
-│  Destaques                                      Ver todos    │
-│  ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐                 │
-│  │ foto   │ │ foto   │ │ foto   │ │ foto   │                 │
-│  │etiqueta│ │etiqueta│ │etiqueta│ │etiqueta│                 │
-│  │ nome   │ │ nome   │ │ nome   │ │ nome   │                 │
-│  │ R$     │ │ R$     │ │ R$     │ │ R$     │                 │
-│  └────────┘ └────────┘ └────────┘ └────────┘                 │
-├──────────────────────────────────────────────────────────────┤
-│ Rodapé (marrom): logomarca · Campina Grande — PB             │
-└──────────────────────────────────────────────────────────────┘
+### 1. Clonar
+
+```bash
+git clone https://github.com/diegosojr/tutookie-2-0.git
+cd tutookie-2-0
 ```
 
-**Página inicial (celular)**
+### 2. Banco de dados (MongoDB Atlas)
 
-```text
-┌──────────────────┐
-│ [Todos][Premium] │ ← categorias (rolam para o lado)
-│ ╭──────────────╮ │
-│ │   Banner     │ │
-│ ╰──────────────╯ │
-│ CAMPINA GRANDE   │
-│ Cookies          │
-│ artesanais       │
-│ [Produtos][Promo]│
-│ Destaques        │
-│ ┌──────────────┐ │
-│ │ card         │ │
-│ └──────────────┘ │
-├──────────────────┤
-│Início Prod Promo │ ← barra fixa
-│          Entrar  │   inferior
-└──────────────────┘
+1. Crie um cluster gratuito.
+2. Crie um usuário de banco de dados (de preferência com senha só de letras e números).
+3. Em **Network Access**, libere o seu IP (em desenvolvimento, `0.0.0.0/0`).
+4. Em **Connect > Drivers**, copie a *connection string* e troque `<db_password>` pela senha.
+
+### 3. Backend
+
+```bash
+cd backend
+npm install
 ```
 
-**Catálogo**
+Crie o arquivo `.env` a partir do modelo (Windows PowerShell: `Copy-Item .env.example .env`;
+Mac/Linux: `cp .env.example .env`) e preencha:
 
-```text
-┌──────────────────────────────────────────────────────────────┐
-│ Produtos                                                     │
-│ ┌ Buscar ────────┐ ┌ Categoria ▾┐ ☐ Somente promoções [Limpar]│
-│ └────────────────┘ └────────────┘                            │
-│ 14 produtos encontrados — página 1 de 2                      │
-│ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐                  │
-│ │ card   │ │ card   │ │ card   │ │ card   │   (8 por página) │
-│ └────────┘ └────────┘ └────────┘ └────────┘                  │
-│        [Anterior]   ( 1 ) ( 2 )   [Próxima]                  │
-└──────────────────────────────────────────────────────────────┘
+| Variável | Descrição |
+|---|---|
+| `PORT` | Porta da API (padrão `3000`) |
+| `CLIENT_URL` | Endereço do frontend permitido no CORS (`http://localhost:5173`) |
+| `MONGODB_URI` | *Connection string* do MongoDB |
+| `JWT_SECRET` | Sequência longa e aleatória usada para assinar os tokens |
+| `JWT_EXPIRES_IN` | Validade do token (padrão `7d`) |
+
+Popule o banco e inicie a API:
+
+```bash
+npm run seed    # cria categorias, produtos e usuários de teste (APAGA os dados atuais)
+npm run dev     # API em http://localhost:3000 (Swagger em /docs)
 ```
 
-**Detalhe do produto**
+### 4. Frontend (em outro terminal)
 
-```text
-┌──────────────────────────────────────────────────────────────┐
-│ ┌──────────────────┐   CATEGORIA                             │
-│ │                  │   [Etiqueta]                            │
-│ │      Foto        │   Nome do produto                       │
-│ │                  │   R$ 13,50  ~~R$ 16,00~~  16% desconto  │
-│ └──────────────────┘   Disponível                            │
-│                        Descrição                             │
-│                        [Voltar ao catálogo]                  │
-└──────────────────────────────────────────────────────────────┘
+```bash
+cd frontend
+npm install
+npm run dev     # site em http://localhost:5173
 ```
 
-**Login**
+Opcional: para usar outro endereço de API, crie `frontend/.env` com
+`VITE_API_URL=http://localhost:3000` (veja `frontend/.env.example`).
 
-```text
-┌────────────────────────────┐
-│       Faça seu login       │
-│ E-mail  [________________] │
-│ Senha   [________________] │
-│ [          Entrar        ] │
-│ ───────────── ou ───────── │
-│ [  Entrar como cliente   ] │
-└────────────────────────────┘
-```
+Outros comandos do frontend: `npm run lint` e `npm run build`.
 
-**Painel administrativo — lista de produtos**
-
-```text
-┌──────────────────────────────────────────────────────────────┐
-│ Tutookie · Painel  Dashboard Produtos Configurações [Sair]   │
-├──────────────────────────────────────────────────────────────┤
-│ Produtos                                      [Novo produto] │
-│ [Buscar] [Categoria ▾] [Disponibilidade ▾]    [Limpar]       │
-│ ┌──────┬──────┬───────────┬───────┬───────┬──────┬─────────┐ │
-│ │Imagem│ Nome │ Categoria │ Preço │ Promo │ Disp.│ Ações   │ │
-│ ├──────┼──────┼───────────┼───────┼───────┼──────┼─────────┤ │
-│ │ [ ]  │ ...  │ ...       │ R$    │ R$    │ Sim  │Editar   │ │
-│ │      │      │           │       │       │      │Excluir  │ │
-│ └──────┴──────┴───────────┴───────┴───────┴──────┴─────────┘ │
-│          [Anterior]  ( 1 ) ( 2 ) ( 3 )  [Próxima]            │
-└──────────────────────────────────────────────────────────────┘
-```
-
-**Painel administrativo — formulário de produto**
-
-```text
-┌────────────────────────────────────────────┐
-│ Novo produto                               │
-│ Nome *            [______________________] │
-│ Descrição *       [______________________] │
-│ Categoria *       [Selecione ▾]            │
-│ Preço *   [_____]   Preço promocional [___]│
-│ Etiqueta          [Sem etiqueta ▾]         │
-│ Imagem            [Escolher arquivo]       │
-│                   (pré-visualização)       │
-│ ☑ Produto disponível para venda            │
-│ [Cadastrar produto]  [Cancelar]            │
-└────────────────────────────────────────────┘
-```
-
-**Painel administrativo — configurações da loja**
-
-```text
-┌────────────────────────────────────────────┐
-│ Configurações da loja                      │
-│ ┌ Logomarca ─────────────────────────────┐ │
-│ │ (pré-visualização)  [Escolher imagem]  │ │
-│ └────────────────────────────────────────┘ │
-│ ┌ Banner da página inicial ──────────────┐ │
-│ └────────────────────────────────────────┘ │
-│ ┌ Ícone da aba do navegador ─────────────┐ │
-│ └────────────────────────────────────────┘ │
-└────────────────────────────────────────────┘
-```
-
-## Validações dos formulários
-
-**Login**
-
-| Campo | Regras | Mensagens |
-|---|---|---|
-| E-mail | Obrigatório; formato válido | "Informe seu e-mail." / "Digite um e-mail válido, como nome@exemplo.com." |
-| Senha | Obrigatória; mínimo de 6 caracteres | "Informe sua senha." / "A senha deve ter pelo menos 6 caracteres." |
-| Credenciais | Devem corresponder a um usuário de demonstração | "E-mail ou senha incorretos." |
-
-**Produto (cadastro e edição)**
-
-| Campo | Regras | Exemplo de mensagem |
-|---|---|---|
-| Nome | Obrigatório; 3 a 80 caracteres | "Informe o nome do produto." |
-| Descrição | Obrigatória; 10 a 300 caracteres | "A descrição deve ter pelo menos 10 caracteres." |
-| Categoria | Obrigatória; deve existir | "Selecione uma categoria." |
-| Preço | Obrigatório; número válido; maior que zero; até R$ 9.999,99 | "O preço deve ser maior que zero." |
-| Preço promocional | Opcional; válido; maior que zero; menor que o preço | "O preço promocional deve ser menor que o preço original." |
-| Etiqueta | Opcional; valor da lista | "Selecione uma etiqueta válida." |
-| Imagem | Opcional; JPG, PNG ou WebP; até 5 MB | "Formato não aceito. Envie uma imagem JPG, PNG ou WebP." |
-
-Em todos os formulários, os erros aparecem abaixo do campo, são ligados ao campo
-por `aria-describedby`, e o foco do teclado vai para o primeiro campo com problema.
-
-## Estados de carregamento, erro e vazio
-
-| Tela | Carregando | Erro | Vazio |
-|---|---|---|---|
-| Início | "Carregando produtos..." | Mensagem + **Tentar novamente** | "Nenhum destaque no momento" |
-| Catálogo | "Carregando produtos..." | "Não foi possível carregar o catálogo" + **Tentar novamente** | "Ainda não há produtos cadastrados" e "Nenhum produto encontrado" (com **Limpar filtros**) |
-| Produto | "Carregando produto..." | Mensagem + **Tentar novamente** | "Produto não encontrado" |
-| Promoções | "Carregando promoções..." | Mensagem + **Tentar novamente** | "Nenhuma promoção ativa no momento" |
-| Admin (Dashboard, Produtos, Formulário) | Carregando em cada tela | Mensagem + **Tentar novamente** | "Nenhum produto cadastrado" |
-
-O carregamento é demonstrado por um atraso simulado de cerca de 0,6 segundo.
-
-**Como demonstrar erro e lista vazia:** entre como administrador, abra o
-**Dashboard** (`/admin`) e marque as caixas de **Ferramentas de demonstração**
-("Simular erro de carregamento" e "Simular lista de produtos vazia"). Depois
-recarregue a página ou navegue até a tela desejada. Desmarque as caixas para
-voltar ao normal.
-
-## Acessibilidade e responsividade
-
-- HTML semântico (`header`, `nav`, `main`, `footer`, `article`, tabelas com `scope`).
-- Navegação completa por teclado (**Tab**, **Shift + Tab**, **Enter**, **Espaço**,
-  **Esc**), com foco visível e link "Pular para o conteúdo".
-- Rótulos (`label`) em todos os campos; mensagens de erro ligadas aos campos.
-- Diálogo de confirmação nativo (`<dialog>`), com foco preso e fechamento por `Esc`.
-- Textos alternativos nas imagens; espaço reservado acessível quando não há imagem.
-- Cores com contraste adequado; respeito à preferência por menos animação.
-- Título da aba atualizado em cada rota; idioma `pt-BR`.
-- Layout *mobile first*: barra de navegação fixa na parte inferior no celular e
-  menu centralizado no topo em tablets e computadores; a barra de categorias
-  rola para o lado nas telas estreitas; a tabela do admin rola dentro da própria caixa.
-
-## Identidade visual e configurações da loja
-
-- **Imagens padrão** (já incluídas no repositório, em `public/images`):
-  `logo.png` (logomarca), `banner.jpg` (banner da página inicial) e
-  `mascote.png` (ícone da aba do navegador). Quem baixar o projeto já vê a
-  identidade da marca.
-- **Painel admin → Configurações** (`/admin/configuracoes`): permite enviar uma
-  nova logomarca, banner ou ícone **sem alterar o código**. As imagens enviadas
-  são reduzidas e comprimidas automaticamente e têm prioridade sobre as padrão.
-  O botão **Voltar à imagem padrão** desfaz o envio.
-- **Imagens de produto**: enviadas no formulário de produto e reduzidas
-  (máximo de 1000 px, JPG comprimido) antes de serem salvas.
-- Paleta: laranja `#C87938`, marrom chocolate `#48301C`, creme `#FFF8F0`,
-  cinza muito claro `#F2F3F5` e texto `#24252B`. Variações escuras são usadas
-  em textos para garantir contraste.
-
-## Credenciais demonstrativas (FICTÍCIAS)
-
-Estas contas existem **apenas para a demonstração acadêmica** e estão no código
-do frontend. Não representam usuários reais.
+## Usuários de teste (criados pelo `npm run seed`)
 
 | Perfil | E-mail | Senha |
 |---|---|---|
 | Administrador | `admin@tutookie.test` | `admin123` |
 | Cliente | `cliente@tutookie.test` | `cliente123` |
 
-Na tela de login, digite as credenciais do administrador no formulário. O botão
-**Entrar como cliente** acessa a conta de cliente de demonstração, sem senha.
+Novos clientes também podem se cadastrar em `/cadastro` (todo cadastro vira perfil
+`cliente`).
 
-## Limitações da versão acadêmica
+## API REST
 
-- **Não há backend nem banco de dados.** Os dados são simulados e persistidos no
-  `localStorage` do navegador. Eles **não são compartilhados** entre dispositivos
-  ou navegadores e **não são um banco de dados real**.
-- **O login é simulado e não é seguro**: as credenciais ficam no código do
-  frontend e podem ser lidas por qualquer pessoa. Não deve ser usado em produção.
-- **Imagens enviadas pelo painel** ficam no `localStorage` (limite aproximado de
-  5 MB) e só aparecem no navegador onde foram enviadas. As imagens padrão
-  (pasta `public/images`) aparecem para todos.
-- Alterações de produtos feitas no painel também valem **somente no navegador
-  em que foram feitas**. Quem abrir o projeto pela primeira vez vê os 14
-  produtos de exemplo (nomes e preços **fictícios**).
-- Para restaurar os dados de exemplo: abra as ferramentas do navegador (`F12`),
-  aba **Console**, execute `localStorage.clear()` e recarregue a página.
-- **Não há carrinho, cadastro de clientes, pedidos, pagamento ou cálculo de
-  entrega** nesta fase.
-- Gerenciamento de categorias e personalização de cores pelo painel não foram
-  implementados.
+Base: `http://localhost:3000/api`. Documentação interativa: `http://localhost:3000/docs`
+(faça login em `POST /auth/login`, clique em **Authorize** e cole o token).
 
-## Preparação para integração futura com API REST
+| Método e rota | Acesso | Descrição |
+|---|---|---|
+| `GET /health` | Público | Estado da API e do banco |
+| `POST /auth/register` | Público | Cadastra um cliente |
+| `POST /auth/login` | Público | Login; devolve token JWT |
+| `GET /auth/me` | Logado | Dados do usuário logado |
+| `GET /categorias` | Público | Lista categorias (com total de produtos) |
+| `GET /categorias/:id` | Público | Detalha uma categoria |
+| `POST /categorias` | Admin | Cria categoria |
+| `PUT /categorias/:id` | Admin | Edita categoria |
+| `DELETE /categorias/:id` | Admin | Exclui categoria (bloqueado se tiver produtos) |
+| `GET /produtos` | Público | Lista produtos com filtros e paginação |
+| `GET /produtos/:id` | Público | Detalha um produto |
+| `POST /produtos` | Admin | Cria produto |
+| `PUT /produtos/:id` | Admin | Edita produto |
+| `DELETE /produtos/:id` | Admin | Exclui produto |
 
-Todo acesso a dados está concentrado em `src/services/`. As páginas só chamam
-essas funções, que já são assíncronas (retornam promessas), como em uma API real.
-Para integrar o backend, basta trocar o interior de cada função por chamadas
-`fetch`, sem alterar as páginas. Mapeamento proposto:
+### Autorização por perfil
 
-| Função do serviço | Endpoint REST previsto |
+| Ação | Visitante | Cliente | Admin |
+|---|---|---|---|
+| Consultar categorias e produtos | ✅ | ✅ | ✅ |
+| Criar, editar e excluir categorias e produtos | ❌ 401 | ❌ 403 | ✅ |
+
+### Códigos de resposta
+
+`200` OK · `201` criado · `204` excluído · `400` dados inválidos · `401` sem login ou
+token inválido · `403` sem permissão · `404` não encontrado · `409` conflito
+(nome ou e-mail repetido; categoria com produtos) · `413` requisição grande demais.
+
+Os erros seguem o formato `{ "message": "...", "errors": { "campo": "mensagem" } }`.
+
+### Filtros e paginação (`GET /api/produtos`)
+
+| Parâmetro | Descrição |
 |---|---|
-| `listProducts()` | `GET /produtos` |
-| `getProductById(id)` | `GET /produtos/:id` |
-| `createProduct(data)` | `POST /produtos` |
-| `updateProduct(id, data)` | `PUT /produtos/:id` |
-| `deleteProduct(id)` | `DELETE /produtos/:id` |
-| `listCategories()` | `GET /categorias` |
-| `login(email, senha)` | `POST /auth/login` |
-| `getSettings()` / `saveSettings()` | `GET /configuracoes` / `PUT /configuracoes` |
+| `q` | Busca no nome e na descrição (ignora acentos e maiúsculas) |
+| `categoria` | ID da categoria |
+| `promo=1` | Somente produtos em promoção |
+| `disponivel` | `sim` ou `nao` |
+| `destaque=1` | Somente destaques (disponíveis com etiqueta) |
+| `pagina` | Página (padrão `1`) |
+| `limite` | Itens por página (padrão `8`, máximo `50`) |
 
-Em uma versão com backend:
-- o login usará um token de sessão e as senhas serão verificadas (e guardadas
-  com hash) no servidor;
-- as imagens serão enviadas ao servidor, e não ao navegador;
-- regras de negócio e permissões também serão validadas no servidor;
-- o estado de erro será alimentado por falhas reais de rede e de API.
+Exemplo: `GET /api/produtos?q=torta&pagina=1&limite=8`. A resposta traz
+`{ data, page, limit, total, totalPages }`.
 
-## Próximos passos (Fase 2)
+## Validações e regras de negócio (backend)
 
-- API REST com banco de dados (produtos, categorias, usuários e configurações).
-- Cadastro de clientes com contas reais e senhas protegidas.
-- Carrinho de compras, endereço de entrega (com busca por CEP) e taxas de
-  entrega configuráveis pelo painel.
-- Pedidos recebidos no painel administrativo.
-- Integração com meio de pagamento.
-- Gerenciamento de categorias e carrossel de banners pelo painel.
+| Campo | Regra |
+|---|---|
+| Produto: nome | Obrigatório, 3 a 80 caracteres, **único** (409 se repetido) |
+| Produto: descrição | Obrigatória, 10 a 300 caracteres |
+| Produto: preço | Obrigatório, maior que zero, até R$ 9.999,99 |
+| Produto: preço promocional | Opcional; maior que zero e **menor que o preço** |
+| Produto: categoria | Obrigatória e precisa existir |
+| Produto: etiqueta | `Novidade`, `Mais pedido`, `Destaque` ou vazio |
+| Produto: imagem | Opcional; JPG, PNG ou WebP (ou link http/https) |
+| Categoria: nome | Obrigatório, 2 a 60 caracteres, **único** (409 se repetido) |
+| Usuário: nome | Obrigatório, mínimo de 2 caracteres |
+| Usuário: e-mail | Obrigatório, formato válido, **único** (409 se repetido) |
+| Usuário: senha | Obrigatória, 6 a 72 caracteres |
 
-## Roteiro de verificação passo a passo
+Outras regras:
+- **Não é possível excluir uma categoria que possui produtos** (409).
+- O **perfil nunca vem do formulário**: todo cadastro é `cliente`; o admin é criado pelo seed.
+- Promoções: só valem quando o preço promocional é maior que zero e menor que o preço.
 
-Siga a ordem abaixo para conferir todos os itens da Fase 1.
+## Segurança
 
-1. **Execução:** `npm install` e `npm run dev`. Abra o endereço mostrado no terminal.
-2. **Navegação e rotas:** use o menu (Início, Produtos, Promoções, Entrar) e a
-   barra de categorias.
-3. **Rota dinâmica:** em `/produtos`, clique em um card (abre `/produto/ID`);
-   troque o ID na barra de endereço por um que não exista (ex.: `/produto/999`)
-   para ver "Produto não encontrado".
-4. **Página 404:** acesse `/qualquercoisa`.
-5. **Busca e filtros:** em `/produtos`, busque por `torta`, escolha uma categoria
-   e marque **Somente promoções**.
-6. **Paginação:** em `/produtos` sem filtros, vá para a página 2 (o endereço
-   ganha `?pagina=2`).
-7. **Login com validação:** em `/login`, clique em **Entrar** com os campos
-   vazios e depois com dados inválidos (e-mail `abc`, senha `123`).
-8. **Cliente:** clique em **Entrar como cliente** e tente abrir `/admin`
-   (aparece "Acesso negado"). Clique em **Minha conta** > **Sair**.
-9. **Administrador:** entre com `admin@tutookie.test` / `admin123`. O painel
-   abre em `/admin`.
-10. **Cadastro com validação:** em **Produtos** > **Novo produto**, envie o
-    formulário vazio e depois com preço `0` ou `abc`; teste preço promocional
-    maior que o preço. Em seguida, cadastre um produto válido.
-11. **Edição e exclusão:** edite o produto criado e exclua-o (o sistema pede confirmação).
-12. **Estados de erro e vazio:** no **Dashboard**, use as caixas de **Ferramentas
-    de demonstração** e recarregue a página; observe os estados de carregamento
-    (ao abrir qualquer tela) e de erro/vazio.
-13. **Configurações da loja:** em **Configurações**, envie uma imagem de banner e
-    veja o resultado na página inicial; use **Voltar à imagem padrão**.
-14. **Responsividade:** reduza a janela (ou use `F12` e `Ctrl + Shift + M`) e
-    observe a barra de navegação inferior, a barra de categorias com rolagem e
-    o layout em colunas.
-15. **Teclado:** use **Tab** e **Shift + Tab** em todas as telas; **Enter** e
-    **Espaço** para acionar elementos; **Esc** para fechar o diálogo de exclusão.
-16. **Histórico:** na aba **Commits** do GitHub, confira os commits de todo o
-    desenvolvimento.
+- Senhas guardadas com **hash (bcrypt)**; nunca são devolvidas pela API.
+- Autenticação com **token JWT** (cabeçalho `Authorization: Bearer <token>`).
+- Autorização por perfil no **servidor** (middlewares `authenticate` e `authorize`).
+- Variáveis sensíveis em `.env`, **fora do repositório** (apenas `.env.example`).
+- CORS restrito ao endereço do frontend (`CLIENT_URL`).
 
-## Histórico do desenvolvimento
+## Frontend
 
-O projeto foi desenvolvido em etapas, com um commit a cada marco concluído:
-ambiente e projeto Vite, rotas, identidade visual base, dados simulados e
-serviços, página inicial, catálogo com filtros e paginação, página de produto e
-promoções, login com Context API e rotas protegidas, painel administrativo
-(dashboard e tabela), formulários com validação e upload de imagem,
-acessibilidade, configurações da loja (logomarca, banner e ícone), barra de
-categorias e redesenho do topo da loja. O histórico completo está na aba
-**Commits** do repositório.
+| Rota | Página | Acesso |
+|---|---|---|
+| `/` | Página inicial | Pública |
+| `/produtos` | Catálogo (busca, categoria, promoções, paginação) | Pública |
+| `/produto/:id` | Detalhes do produto | Pública |
+| `/promocoes` | Promoções | Pública |
+| `/login` | Login | Pública |
+| `/cadastro` | Criar conta | Pública |
+| `/acesso-negado` | Aviso de acesso negado | Pública |
+| `/admin` | Dashboard (indicadores vindos do banco) | Admin |
+| `/admin/produtos` | Lista de produtos (filtros e paginação) | Admin |
+| `/admin/produtos/novo` e `/admin/produtos/:id/editar` | Formulário de produto | Admin |
+| `/admin/categorias` | Lista de categorias | Admin |
+| `/admin/categorias/nova` e `/admin/categorias/:id/editar` | Formulário de categoria | Admin |
+| `/admin/configuracoes` | Logomarca, banner e ícone da aba | Admin |
+| `*` | Página 404 | Pública |
+
+- **Estados:** carregamento, erro (com "Tentar novamente") e lista vazia em todas as telas.
+  No Dashboard há "Ferramentas de demonstração" para simular erro e lista vazia.
+- **Erros da API** (400, 401, 409) são mostrados em cada campo dos formulários.
+- **Acessibilidade e responsividade:** HTML semântico, navegação por teclado, foco visível,
+  rótulos nos campos, layout mobile first com barra de navegação inferior no celular.
+- O frontend da Fase 1 (catálogo, painel e identidade visual) foi mantido e agora usa a API.
+
+## Limitações e próximos passos
+
+- A logomarca, o banner e o ícone enviados em **Configurações** ficam no navegador
+  (`localStorage`); sem eles, valem as imagens padrão em `frontend/public/images`.
+- Imagens de produtos são guardadas no próprio documento do MongoDB (reduzidas no
+  navegador; limite aproximado de 800 KB por imagem).
+- Não há carrinho, pedidos, pagamento nem deploy nesta versão.
+- Próximos passos: carrinho e pedidos, cadastro de endereço (busca por CEP), upload de
+  imagens em armazenamento externo, meio de pagamento e publicação (deploy) da API e do site.
+
+## Histórico
+
+O desenvolvimento foi feito em etapas, com commits a cada marco: frontend da Fase 1,
+separação em `frontend` e `backend`, servidor e conexão com o MongoDB, modelos e seed,
+autenticação JWT com perfis, API de categorias e produtos com Swagger, e integração do
+frontend com a API. O histórico completo está na aba **Commits** do repositório.
