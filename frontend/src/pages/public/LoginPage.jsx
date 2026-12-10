@@ -1,41 +1,19 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../../hooks/useAuth.js'
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-// Validação do formulário: devolve um objeto com as mensagens de erro.
-function validate({ email, password }) {
-  const errors = {}
-
-  if (!email.trim()) {
-    errors.email = 'Informe seu e-mail.'
-  } else if (!EMAIL_PATTERN.test(email.trim())) {
-    errors.email = 'Digite um e-mail válido, como nome@exemplo.com.'
-  }
-
-  if (!password) {
-    errors.password = 'Informe sua senha.'
-  } else if (password.length < 6) {
-    errors.password = 'A senha deve ter pelo menos 6 caracteres.'
-  }
-
-  return errors
-}
+const FIELD_ORDER = ['email', 'senha']
 
 function LoginPage() {
-  const { user, login, loginAsCustomer, logout } = useAuth()
+  const { user, login, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const emailRef = useRef(null)
-  const passwordRef = useRef(null)
 
-  const [values, setValues] = useState({ email: '', password: '' })
+  const [values, setValues] = useState({ email: '', senha: '' })
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  // Já logado: mostra um resumo da conta em vez do formulário
   if (user) {
     return (
       <section className="auth-card">
@@ -71,43 +49,22 @@ function LoginPage() {
   async function handleSubmit(event) {
     event.preventDefault()
     setSubmitError('')
-
-    const found = validate(values)
-    setErrors(found)
-
-    // Leva o foco para o primeiro campo com problema
-    if (found.email) {
-      emailRef.current?.focus()
-      return
-    }
-    if (found.password) {
-      passwordRef.current?.focus()
-      return
-    }
-
+    setErrors({})
     setSubmitting(true)
+
     try {
-      const loggedUser = await login(values.email, values.password)
+    
+      const loggedUser = await login(values.email, values.senha)
       const from = location.state?.from
       navigate(from ?? (loggedUser.perfil === 'admin' ? '/admin' : '/'), {
         replace: true,
       })
     } catch (error) {
+      const fieldErrors = error.errors ?? {}
+      setErrors(fieldErrors)
       setSubmitError(error.message)
-      setSubmitting(false)
-    }
-  }
-
-  async function handleCustomerLogin() {
-    setSubmitError('')
-    setErrors({})
-    setSubmitting(true)
-
-    try {
-      await loginAsCustomer()
-      navigate('/', { replace: true })
-    } catch (error) {
-      setSubmitError(error.message)
+      const first = FIELD_ORDER.find((name) => fieldErrors[name])
+      if (first) document.getElementById(`login-${first}`)?.focus()
       setSubmitting(false)
     }
   }
@@ -125,50 +82,44 @@ function LoginPage() {
         )}
 
         <div className="field">
-          <label htmlFor="email">E-mail</label>
+          <label htmlFor="login-email">E-mail</label>
           <input
-            id="email"
+            id="login-email"
             name="email"
             type="email"
             autoComplete="username"
-            ref={emailRef}
             value={values.email}
             onChange={handleChange}
             aria-invalid={errors.email ? 'true' : undefined}
-            aria-describedby={errors.email ? 'email-error' : undefined}
+            aria-describedby={errors.email ? 'login-email-error' : undefined}
           />
           {errors.email && (
-            <p className="field__error" id="email-error">
+            <p className="field__error" id="login-email-error">
               {errors.email}
             </p>
           )}
         </div>
 
         <div className="field">
-          <label htmlFor="password">Senha</label>
+          <label htmlFor="login-senha">Senha</label>
           <input
-            id="password"
-            name="password"
+            id="login-senha"
+            name="senha"
             type="password"
             autoComplete="current-password"
-            ref={passwordRef}
-            value={values.password}
+            value={values.senha}
             onChange={handleChange}
-            aria-invalid={errors.password ? 'true' : undefined}
-            aria-describedby={errors.password ? 'password-error' : undefined}
+            aria-invalid={errors.senha ? 'true' : undefined}
+            aria-describedby={errors.senha ? 'login-senha-error' : undefined}
           />
-          {errors.password && (
-            <p className="field__error" id="password-error">
-              {errors.password}
+          {errors.senha && (
+            <p className="field__error" id="login-senha-error">
+              {errors.senha}
             </p>
           )}
         </div>
 
-        <button
-          type="submit"
-          className="btn btn--block"
-          disabled={submitting}
-        >
+        <button type="submit" className="btn btn--block" disabled={submitting}>
           {submitting ? 'Entrando...' : 'Entrar'}
         </button>
       </form>
@@ -177,17 +128,9 @@ function LoginPage() {
         <span>ou</span>
       </p>
 
-      <button
-        type="button"
-        className="btn btn--secondary btn--block"
-        onClick={handleCustomerLogin}
-        disabled={submitting}
-      >
-        Entrar como cliente
-      </button>
-      <p className="auth-card__note">
-        Acesso rápido de demonstração, sem cadastro.
-      </p>
+      <Link to="/cadastro" className="btn btn--secondary btn--block">
+        Criar conta
+      </Link>
     </section>
   )
 }

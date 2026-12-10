@@ -2,14 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../hooks/useAuth.js'
 import { useAsyncData } from '../../hooks/useAsyncData.js'
-import {
-  listProducts,
-  listCategories,
-  getDemoFlags,
-  setDemoFlag,
-  
-} from '../../services/productService.js'
-import { hasActivePromotion } from '../../utils/product.js'
+import { getProductStats } from '../../services/productService.js'
+import { getDemoFlags, setDemoFlag } from '../../services/demoFlags.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 
 // Caixinhas para simular erro e lista vazia na apresentação.
@@ -55,44 +49,32 @@ function DemoTools() {
 
 function AdminDashboardPage() {
   const { user } = useAuth()
-  const products = useAsyncData(listProducts)
-  const categories = useAsyncData(listCategories)
+  const stats = useAsyncData(getProductStats)
 
-  const isLoading =
-    products.status === 'loading' || categories.status === 'loading'
-  const hasError = products.status === 'error' || categories.status === 'error'
+  let indicators
 
-  let stats
-
-  if (isLoading) {
-    stats = <StatusMessage type="loading" title="Carregando indicadores..." />
-  } else if (hasError) {
-    stats = (
+  if (stats.status === 'loading') {
+    indicators = (
+      <StatusMessage type="loading" title="Carregando indicadores..." />
+    )
+  } else if (stats.status === 'error') {
+    indicators = (
       <StatusMessage
         type="error"
         title="Não foi possível carregar os indicadores"
-        message={(products.error ?? categories.error).message}
-        onRetry={() => {
-          products.reload()
-          categories.reload()
-        }}
+        message={stats.error.message}
+        onRetry={stats.reload}
       />
     )
   } else {
     const items = [
-      { label: 'Total de produtos', value: products.data.length },
-      {
-        label: 'Produtos disponíveis',
-        value: products.data.filter((p) => p.disponivel).length,
-      },
-      {
-        label: 'Produtos em promoção',
-        value: products.data.filter(hasActivePromotion).length,
-      },
-      { label: 'Total de categorias', value: categories.data.length },
+      { label: 'Total de produtos', value: stats.data.total },
+      { label: 'Produtos disponíveis', value: stats.data.available },
+      { label: 'Produtos em promoção', value: stats.data.onSale },
+      { label: 'Total de categorias', value: stats.data.categories },
     ]
 
-    stats = (
+    indicators = (
       <ul className="stats">
         {items.map((item) => (
           <li key={item.label} className="stat">
@@ -108,15 +90,18 @@ function AdminDashboardPage() {
     <>
       <h1>Dashboard</h1>
       <p>
-        Bem-vindo(a), <strong>{user.nome}</strong>. Estes indicadores vêm dos
-        dados cadastrados na loja.
+        Bem-vindo(a), <strong>{user.nome}</strong>. Estes indicadores vêm do
+        banco de dados.
       </p>
 
-      {stats}
+      {indicators}
 
       <div className="admin__shortcuts">
         <Link to="/admin/produtos" className="btn">
           Gerenciar produtos
+        </Link>
+        <Link to="/admin/categorias" className="btn btn--secondary">
+          Gerenciar categorias
         </Link>
         <Link to="/admin/produtos/novo" className="btn btn--secondary">
           Cadastrar produto

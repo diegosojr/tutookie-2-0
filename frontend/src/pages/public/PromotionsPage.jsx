@@ -1,17 +1,16 @@
 import { Link } from 'react-router'
 import { useAsyncData } from '../../hooks/useAsyncData.js'
 import { listProducts } from '../../services/productService.js'
-import { hasActivePromotion } from '../../utils/product.js'
 import ProductCard from '../../components/ProductCard.jsx'
 import StatusMessage from '../../components/StatusMessage.jsx'
 
-function PromotionsPage() {
-  const products = useAsyncData(listProducts)
+// Promoções: produtos disponíveis com desconto ativo (a API faz o filtro)
+const loadPromotions = () =>
+  listProducts({ promo: '1', disponivel: 'sim', limite: 50 })
 
-  // Promoções: produtos com desconto ativo e disponíveis
-  const promotions = products.data
-    ? products.data.filter((p) => hasActivePromotion(p) && p.disponivel)
-    : []
+function PromotionsPage() {
+  const products = useAsyncData(loadPromotions)
+  const promotions = products.data?.data ?? []
 
   return (
     <>

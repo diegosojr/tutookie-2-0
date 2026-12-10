@@ -1,112 +1,101 @@
-import { initialProducts } from '../data/products.js'
-import { initialCategories } from '../data/categories.js'
+import { request } from './api.js'
+import { getDemoFlags } from './demoFlags.js'
 
-// CAMADA DE SERVIÇO (dados simulados + localStorage).
-// As páginas só chamam as funções daqui. No futuro, trocamos o interior
-// de cada função por chamadas fetch() à API REST, sem mexer nas páginas.
-//
-// ATENÇÃO: localStorage NÃO é um banco de dados real. Os dados ficam só
-// neste navegador e não são compartilhados com outros aparelhos.
 
-const PRODUCTS_KEY = 'tutookie:products'
-const CATEGORIES_KEY = 'tutookie:categories'
-const FAKE_DELAY_MS = 600 // atraso simulado para mostrar o "carregando"
+function buildQuery(params = {}) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') {
+      query.set(key, String(value))
+    }
+  }
+  const text = query.toString()
+  return text ? `?${text}` : ''
+}
 
-// ---- Controles de demonstração (para a apresentação) ----
-// Permitem forçar o estado de ERRO e o de LISTA VAZIA.
-const DEMO_ERROR_KEY = 'tutookie:demo-error'
-const DEMO_EMPTY_KEY = 'tutookie:demo-empty'
+function emptyDemoActive() {
+  const flags = getDemoFlags()
+  return flags.empty && !flags.error
+}
 
-export function getDemoFlags() {
+async function getOrNull(path) {
+  try {
+    return await request(path)
+  } catch (error) {
+    if (error.status === 404) return null
+    throw error
+  }
+}
+
+
+export async function listProducts(params) {
+  if (emptyDemoActive()) {
+    return { data: [], page: 1, limit: params?.limite ?? 8, total: 0, totalPages: 1 }
+  }
+  return request(`/produtos${buildQuery(params)}`)
+}
+
+export function getProductById(id) {
+  return getOrNull(`/produtos/${encodeURIComponent(id)}`)
+}
+
+export function createProduct(data) {
+  return request('/produtos', { method: 'POST', body: data })
+}
+
+export function updateProduct(id, data) {
+  return request(`/produtos/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: data,
+  })
+}
+
+export function deleteProduct(id) {
+  return request(`/produtos/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+export async function getProductStats() {
+  const categories = await request('/categorias')
+
+  if (emptyDemoActive()) {
+    return { total: 0, available: 0, onSale: 0, categories: categories.length }
+  }
+
+  const [all, available, onSale] = await Promise.all([
+    request('/produtos?limite=1'),
+    request('/produtos?limite=1&disponivel=sim'),
+    request('/produtos?limite=1&promo=1'),
+  ])
+
   return {
-    error: localStorage.getItem(DEMO_ERROR_KEY) === 'true',
-    empty: localStorage.getItem(DEMO_EMPTY_KEY) === 'true',
+    total: all.total,
+    available: available.total,
+    onSale: onSale.total,
+    categories: categories.length,
   }
 }
 
-export function setDemoFlag(name, value) {
-  const key = name === 'error' ? DEMO_ERROR_KEY : DEMO_EMPTY_KEY
-  localStorage.setItem(key, String(value))
+
+
+export function listCategories() {
+  return request('/categorias')
 }
 
-// ---- Funções auxiliares internas ----
-function wait(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+export function getCategoryById(id) {
+  return getOrNull(`/categorias/${encodeURIComponent(id)}`)
 }
 
-function readList(key, initialValue) {
-  const saved = localStorage.getItem(key)
-  if (saved === null) {
-    localStorage.setItem(key, JSON.stringify(initialValue))
-    return initialValue
-  }
-  try {
-    return JSON.parse(saved)
-  } catch {
-    return initialValue
-  }
+export function createCategory(data) {
+  return request('/categorias', { method: 'POST', body: data })
 }
 
-function writeList(key, list) {
-  try {
-    localStorage.setItem(key, JSON.stringify(list))
-  } catch {
-    // Acontece quando o localStorage está cheio (limite de ~5 MB)
-    throw new Error(
-      'Não foi possível salvar: o espaço de armazenamento do navegador está cheio.',
-    )
-  }
+export function updateCategory(id, data) {
+  return request(`/categorias/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: data,
+  })
 }
 
-async function simulateRequest() {
-  await wait(FAKE_DELAY_MS)
-  if (getDemoFlags().error) {
-    throw new Error('Não foi possível carregar os dados. Tente novamente.')
-  }
-}
-
-// ---- Categorias ----
-export async function listCategories() {
-  await simulateRequest()
-  return readList(CATEGORIES_KEY, initialCategories)
-}
-
-// ---- Produtos ----
-export async function listProducts() {
-  await simulateRequest()
-  if (getDemoFlags().empty) return []
-  return readList(PRODUCTS_KEY, initialProducts)
-}
-
-export async function getProductById(id) {
-  await simulateRequest()
-  const products = readList(PRODUCTS_KEY, initialProducts)
-  return products.find((product) => product.id === String(id)) ?? null
-}
-
-export async function createProduct(data) {
-  await wait(FAKE_DELAY_MS)
-  const products = readList(PRODUCTS_KEY, initialProducts)
-  const newProduct = { ...data, id: String(Date.now()) }
-  writeList(PRODUCTS_KEY, [...products, newProduct])
-  return newProduct
-}
-
-export async function updateProduct(id, data) {
-  await wait(FAKE_DELAY_MS)
-  const products = readList(PRODUCTS_KEY, initialProducts)
-  const updated = products.map((product) =>
-    product.id === String(id) ? { ...product, ...data, id: product.id } : product,
-  )
-  writeList(PRODUCTS_KEY, updated)
-  return updated.find((product) => product.id === String(id)) ?? null
-}
-
-export async function deleteProduct(id) {
-  await wait(FAKE_DELAY_MS)
-  const products = readList(PRODUCTS_KEY, initialProducts)
-  writeList(
-    PRODUCTS_KEY,
-    products.filter((product) => product.id !== String(id)),
-  )
+export function deleteCategory(id) {
+  return request(`/categorias/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

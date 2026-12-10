@@ -4,13 +4,12 @@ import { listProducts } from '../../services/productService.js'
 import ProductCard from '../../components/ProductCard.jsx'
 import StatusMessage from '../../components/StatusMessage.jsx'
 
-function HomePage() {
-  const products = useAsyncData(listProducts)
+// Destaques: até 4 produtos disponíveis com etiqueta (a API faz o filtro)
+const loadFeatured = () => listProducts({ destaque: '1', limite: 4 })
 
-  // Destaques: produtos disponíveis que têm etiqueta (máximo de 4)
-  const featured = products.data
-    ? products.data.filter((p) => p.etiqueta && p.disponivel).slice(0, 4)
-    : []
+function HomePage() {
+  const products = useAsyncData(loadFeatured)
+  const featured = products.data?.data ?? []
 
   return (
     <>

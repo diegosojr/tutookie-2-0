@@ -96,8 +96,15 @@ function ProductForm({ product, categories, onSubmit, submitLabel }) {
         etiqueta: values.etiqueta,
         disponivel: values.disponivel,
       })
-    } catch (error) {
-      setSubmitError(error.message)
+        } catch (error) {
+      if (error.errors) {
+        setErrors(error.errors)
+        const firstInvalid = FIELD_ORDER.find((name) => error.errors[name])
+        if (firstInvalid) {
+          document.getElementById(`campo-${firstInvalid}`)?.focus()
+        }
+      }
+      setSubmitError(error.errors ? '' : error.message)
       setSubmitting(false)
     }
   }

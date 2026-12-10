@@ -11,6 +11,7 @@ const TITLES = [
   { match: /^\/produto\/[^/]+$/, title: 'Detalhes do produto' },
   { match: /^\/promocoes$/, title: 'Promoções' },
   { match: /^\/login$/, title: 'Entrar' },
+  { match: /^\/cadastro$/, title: 'Criar conta' },
   { match: /^\/acesso-negado$/, title: 'Acesso negado' },
   { match: /^\/admin$/, title: 'Dashboard · Admin' },
   { match: /^\/admin\/configuracoes$/, title: 'Configurações · Admin' },
@@ -19,6 +20,12 @@ const TITLES = [
   {
     match: /^\/admin\/produtos\/[^/]+\/editar$/,
     title: 'Editar produto · Admin',
+  },
+  { match: /^\/admin\/categorias$/, title: 'Categorias · Admin' },
+  { match: /^\/admin\/categorias\/nova$/, title: 'Nova categoria · Admin' },
+  {
+    match: /^\/admin\/categorias\/[^/]+\/editar$/,
+    title: 'Editar categoria · Admin',
   },
 ]
 

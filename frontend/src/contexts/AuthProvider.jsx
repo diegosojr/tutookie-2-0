@@ -1,22 +1,29 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AuthContext } from './AuthContext.js'
 import * as authService from '../services/authService.js'
+import { UNAUTHORIZED_EVENT } from '../services/session.js'
 
-// Envolve a aplicação e disponibiliza o usuário logado e as funções
-// de login e logout para qualquer componente.
+// de login, cadastro e logout para qualquer componente.
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => authService.getStoredUser())
 
-  const login = useCallback(async (email, password) => {
-    const loggedUser = await authService.login(email, password)
+  useEffect(() => {
+    const handleUnauthorized = () => setUser(null)
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
+    return () =>
+      window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
+  }, [])
+
+  const login = useCallback(async (email, senha) => {
+    const loggedUser = await authService.login(email, senha)
     setUser(loggedUser)
     return loggedUser
   }, [])
 
-  const loginAsCustomer = useCallback(async () => {
-    const loggedUser = await authService.loginAsCustomer()
-    setUser(loggedUser)
-    return loggedUser
+  const register = useCallback(async (nome, email, senha) => {
+    const newUser = await authService.register(nome, email, senha)
+    setUser(newUser)
+    return newUser
   }, [])
 
   const logout = useCallback(() => {
@@ -30,10 +37,10 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(user),
       isAdmin: user?.perfil === 'admin',
       login,
-      loginAsCustomer,
+      register,
       logout,
     }),
-    [user, login, loginAsCustomer, logout],
+    [user, login, register, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

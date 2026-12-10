@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAsyncData } from '../../hooks/useAsyncData.js'
 import {
@@ -7,7 +7,6 @@ import {
   deleteProduct,
 } from '../../services/productService.js'
 import { formatPrice } from '../../utils/format.js'
-import { normalizeText } from '../../utils/text.js'
 import { hasActivePromotion } from '../../utils/product.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 import Pagination from '../../components/Pagination.jsx'
@@ -18,20 +17,50 @@ const NO_FILTERS = { q: '', categoria: '', disponibilidade: '' }
 
 function AdminProductsPage() {
   const location = useLocation()
-  const products = useAsyncData(listProducts)
   const categories = useAsyncData(listCategories)
 
+  const [searchInput, setSearchInput] = useState('')
   const [filters, setFilters] = useState(NO_FILTERS)
   const [page, setPage] = useState(1)
   const [toDelete, setToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
-  const [feedback, setFeedback] = useState(() => location.state?.feedback ?? null)
+  // Mensagem de sucesso que vem do formulário (ex.: "Produto cadastrado")
+  const [feedback, setFeedback] = useState(
+    () => location.state?.feedback ?? null,
+  )
+
+  // A busca por texto só é enviada à API depois de uma pausa na digitação
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setFilters((current) =>
+        current.q === searchInput ? current : { ...current, q: searchInput },
+      )
+      setPage(1)
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [searchInput])
+
+  // Filtros e paginação são feitos pela API
+  const fetchProducts = useCallback(
+    () =>
+      listProducts({
+        q: filters.q.trim(),
+        categoria: filters.categoria,
+        disponivel: filters.disponibilidade,
+        pagina: page,
+        limite: PAGE_SIZE,
+      }),
+    [filters, page],
+  )
+  const products = useAsyncData(fetchProducts)
+
   function changeFilter(name, value) {
     setFilters((current) => ({ ...current, [name]: value }))
     setPage(1)
   }
 
   function clearFilters() {
+    setSearchInput('')
     setFilters(NO_FILTERS)
     setPage(1)
   }
@@ -74,37 +103,15 @@ function AdminProductsPage() {
       />
     )
   } else {
-    const allProducts = products.data
-    const categoryNames = Object.fromEntries(
-      categories.data.map((category) => [category.id, category.nome]),
-    )
-
-    const searchText = normalizeText(filters.q.trim())
-    const filtered = allProducts.filter((product) => {
-      const matchesText = normalizeText(product.nome).includes(searchText)
-      const matchesCategory =
-        !filters.categoria || product.categoriaId === filters.categoria
-      const matchesAvailability =
-        !filters.disponibilidade ||
-        (filters.disponibilidade === 'sim'
-          ? product.disponivel
-          : !product.disponivel)
-      return matchesText && matchesCategory && matchesAvailability
-    })
-
-    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-    const currentPage = Math.min(page, totalPages)
-    const visible = filtered.slice(
-      (currentPage - 1) * PAGE_SIZE,
-      currentPage * PAGE_SIZE,
-    )
+    const { data: items, page: currentPage, total, totalPages } = products.data
     const hasFilters = Boolean(
       filters.q || filters.categoria || filters.disponibilidade,
     )
+    const noProductsAtAll = total === 0 && !hasFilters
 
     content = (
       <>
-        {allProducts.length > 0 && (
+        {!noProductsAtAll && (
           <form
             className="filters"
             role="search"
@@ -116,8 +123,8 @@ function AdminProductsPage() {
               <input
                 id="admin-busca"
                 type="search"
-                value={filters.q}
-                onChange={(event) => changeFilter('q', event.target.value)}
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
               />
             </div>
 
@@ -166,7 +173,7 @@ function AdminProductsPage() {
           </form>
         )}
 
-        {allProducts.length === 0 ? (
+        {noProductsAtAll ? (
           <StatusMessage
             type="empty"
             title="Nenhum produto cadastrado"
@@ -176,7 +183,7 @@ function AdminProductsPage() {
               Cadastrar produto
             </Link>
           </StatusMessage>
-        ) : filtered.length === 0 ? (
+        ) : total === 0 ? (
           <StatusMessage
             type="empty"
             title="Nenhum produto encontrado"
@@ -187,9 +194,7 @@ function AdminProductsPage() {
         ) : (
           <>
             <p className="catalog__count" role="status">
-              {filtered.length === 1
-                ? '1 produto'
-                : `${filtered.length} produtos`}
+              {total === 1 ? '1 produto' : `${total} produtos`}
               {totalPages > 1 && ` — página ${currentPage} de ${totalPages}`}
             </p>
 
@@ -215,7 +220,7 @@ function AdminProductsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((product) => (
+                  {items.map((product) => (
                     <tr key={product.id}>
                       <td>
                         {product.imagem ? (
@@ -236,9 +241,7 @@ function AdminProductsPage() {
                       <th scope="row" className="admin-table__name">
                         {product.nome}
                       </th>
-                      <td>
-                        {categoryNames[product.categoriaId] ?? 'Sem categoria'}
-                      </td>
+                      <td>{product.categoriaNome ?? 'Sem categoria'}</td>
                       <td>{formatPrice(product.preco)}</td>
                       <td>
                         {hasActivePromotion(product)

@@ -1,52 +1,91 @@
-import { useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAsyncData } from '../../hooks/useAsyncData.js'
 import { listProducts, listCategories } from '../../services/productService.js'
-import { normalizeText } from '../../utils/text.js'
-import { hasActivePromotion } from '../../utils/product.js'
 import ProductCard from '../../components/ProductCard.jsx'
 import StatusMessage from '../../components/StatusMessage.jsx'
 import Pagination from '../../components/Pagination.jsx'
 
 const PAGE_SIZE = 8
+const OBJECT_ID = /^[a-f\d]{24}$/i
+
+// Atualiza os parâmetros da URL (ao mudar um filtro, volta para a página 1).
+function applyChanges(previous, changes, resetPage) {
+  const next = new URLSearchParams(previous)
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === '' || value === null) next.delete(key)
+    else next.set(key, String(value))
+  }
+  if (resetPage) next.delete('pagina')
+  return next
+}
 
 function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const products = useAsyncData(listProducts)
   const categories = useAsyncData(listCategories)
   const resultsTitleRef = useRef(null)
+
+  // Texto que o usuário está digitando (vai para a URL depois de uma pausa)
+  const [draft, setDraft] = useState(null)
 
   // Os filtros ficam na URL: /produtos?q=...&categoria=...&promo=1&pagina=2
   const query = searchParams.get('q') ?? ''
   const categoryParam = searchParams.get('categoria') ?? ''
+  const categoryId = OBJECT_ID.test(categoryParam) ? categoryParam : ''
   const onlyPromo = searchParams.get('promo') === '1'
   const requestedPage = Number(searchParams.get('pagina')) || 1
 
-  // Atualiza um ou mais parâmetros da URL.
-  // Ao mudar um filtro, volta para a página 1.
-  function updateParams(changes, { resetPage = true, replace = true } = {}) {
-    const next = new URLSearchParams(searchParams)
-    for (const [key, value] of Object.entries(changes)) {
-      if (value === '' || value === null) next.delete(key)
-      else next.set(key, String(value))
-    }
-    if (resetPage) next.delete('pagina')
-    setSearchParams(next, { replace })
+  // A busca, os filtros e a paginação são feitos pela API
+  const fetchProducts = useCallback(
+    () =>
+      listProducts({
+        q: query.trim(),
+        categoria: categoryId,
+        promo: onlyPromo ? '1' : '',
+        pagina: requestedPage,
+        limite: PAGE_SIZE,
+      }),
+    [query, categoryId, onlyPromo, requestedPage],
+  )
+  const products = useAsyncData(fetchProducts)
+
+  // Espera 0,4 s depois da última tecla antes de buscar
+  useEffect(() => {
+    if (draft === null) return undefined
+
+    const timer = setTimeout(() => {
+      setSearchParams((previous) => applyChanges(previous, { q: draft }, true), {
+        replace: true,
+      })
+      setDraft(null)
+    }, 400)
+
+    return () => clearTimeout(timer)
+  }, [draft, setSearchParams])
+
+  function changeFilter(changes) {
+    setSearchParams((previous) => applyChanges(previous, changes, true), {
+      replace: true,
+    })
   }
 
   function clearFilters() {
+    setDraft(null)
     setSearchParams({}, { replace: true })
+  }
+
+  function goToPage(number) {
+    setSearchParams(
+      (previous) => applyChanges(previous, { pagina: number }, false),
+      { replace: false },
+    )
+    // Leva o foco do teclado para o início dos resultados
+    resultsTitleRef.current?.focus()
   }
 
   function reloadAll() {
     products.reload()
     categories.reload()
-  }
-
-  function goToPage(number) {
-    updateParams({ pagina: number }, { resetPage: false, replace: false })
-    // Leva o foco do teclado para o início dos resultados
-    resultsTitleRef.current?.focus()
   }
 
   const isLoading =
@@ -67,27 +106,7 @@ function CatalogPage() {
       />
     )
   } else {
-    const allProducts = products.data
-    const categoryList = categories.data
-
-    // Se a categoria da URL não existir, ignora o filtro
-    const categoryId = categoryList.some((c) => c.id === categoryParam)
-      ? categoryParam
-      : ''
-
-    const searchText = normalizeText(query.trim())
-    const filtered = allProducts.filter((product) => {
-      const matchesText = normalizeText(
-        `${product.nome} ${product.descricao}`,
-      ).includes(searchText)
-      const matchesCategory = !categoryId || product.categoriaId === categoryId
-      const matchesPromo = !onlyPromo || hasActivePromotion(product)
-      return matchesText && matchesCategory && matchesPromo
-    })
-
-    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-    const page = Math.min(Math.max(requestedPage, 1), totalPages)
-    const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    const { data: items, page, total, totalPages } = products.data
     const hasFilters = Boolean(query || categoryId || onlyPromo)
 
     content = (
@@ -103,9 +122,9 @@ function CatalogPage() {
             <input
               id="busca"
               type="search"
-              value={query}
+              value={draft ?? query}
               placeholder="Ex.: chocolate"
-              onChange={(event) => updateParams({ q: event.target.value })}
+              onChange={(event) => setDraft(event.target.value)}
             />
           </div>
 
@@ -114,12 +133,10 @@ function CatalogPage() {
             <select
               id="categoria"
               value={categoryId}
-              onChange={(event) =>
-                updateParams({ categoria: event.target.value })
-              }
+              onChange={(event) => changeFilter({ categoria: event.target.value })}
             >
               <option value="">Todas as categorias</option>
-              {categoryList.map((category) => (
+              {categories.data.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.nome}
                 </option>
@@ -133,7 +150,7 @@ function CatalogPage() {
               type="checkbox"
               checked={onlyPromo}
               onChange={(event) =>
-                updateParams({ promo: event.target.checked ? '1' : '' })
+                changeFilter({ promo: event.target.checked ? '1' : '' })
               }
             />
             <label htmlFor="promo">Somente promoções</label>
@@ -158,13 +175,13 @@ function CatalogPage() {
           Resultados
         </h2>
 
-        {allProducts.length === 0 ? (
+        {total === 0 && !hasFilters ? (
           <StatusMessage
             type="empty"
             title="Ainda não há produtos cadastrados"
             message="Volte em breve para conhecer os sabores da Tutookie."
           />
-        ) : filtered.length === 0 ? (
+        ) : total === 0 ? (
           <StatusMessage
             type="empty"
             title="Nenhum produto encontrado"
@@ -175,25 +192,19 @@ function CatalogPage() {
         ) : (
           <>
             <p className="catalog__count" role="status">
-              {filtered.length === 1
-                ? '1 produto encontrado'
-                : `${filtered.length} produtos encontrados`}
+              {total === 1 ? '1 produto encontrado' : `${total} produtos encontrados`}
               {totalPages > 1 && ` — página ${page} de ${totalPages}`}
             </p>
 
             <ul className="grid grid--products">
-              {visible.map((product) => (
+              {items.map((product) => (
                 <li key={product.id}>
                   <ProductCard product={product} />
                 </li>
               ))}
             </ul>
 
-            <Pagination
-              page={page}
-              totalPages={totalPages}
-              onChange={goToPage}
-            />
+            <Pagination page={page} totalPages={totalPages} onChange={goToPage} />
           </>
         )}
       </>

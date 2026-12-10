@@ -9,11 +9,14 @@ import CatalogPage from './pages/public/CatalogPage.jsx'
 import ProductDetailPage from './pages/public/ProductDetailPage.jsx'
 import PromotionsPage from './pages/public/PromotionsPage.jsx'
 import LoginPage from './pages/public/LoginPage.jsx'
+import RegisterPage from './pages/public/RegisterPage.jsx'
 import AccessDeniedPage from './pages/public/AccessDeniedPage.jsx'
 import NotFoundPage from './pages/public/NotFoundPage.jsx'
 import AdminDashboardPage from './pages/admin/AdminDashboardPage.jsx'
 import AdminProductsPage from './pages/admin/AdminProductsPage.jsx'
 import AdminProductFormPage from './pages/admin/AdminProductFormPage.jsx'
+import AdminCategoriesPage from './pages/admin/AdminCategoriesPage.jsx'
+import AdminCategoryFormPage from './pages/admin/AdminCategoryFormPage.jsx'
 import AdminSettingsPage from './pages/admin/AdminSettingsPage.jsx'
 
 function App() {
@@ -29,6 +32,7 @@ function App() {
         <Route path="/produto/:id" element={<ProductDetailPage />} />
         <Route path="/promocoes" element={<PromotionsPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/cadastro" element={<RegisterPage />} />
         <Route path="/acesso-negado" element={<AccessDeniedPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
@@ -42,6 +46,15 @@ function App() {
           <Route
             path="/admin/produtos/:id/editar"
             element={<AdminProductFormPage />}
+          />
+          <Route path="/admin/categorias" element={<AdminCategoriesPage />} />
+          <Route
+            path="/admin/categorias/nova"
+            element={<AdminCategoryFormPage />}
+          />
+          <Route
+            path="/admin/categorias/:id/editar"
+            element={<AdminCategoryFormPage />}
           />
           <Route path="/admin/configuracoes" element={<AdminSettingsPage />} />
         </Route>
