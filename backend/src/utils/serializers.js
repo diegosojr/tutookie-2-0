@@ -36,3 +36,49 @@ export function toProduct(product) {
     disponivel: p.disponivel,
   }
 }
+
+export function toNeighborhood(neighborhood) {
+  const n = plain(neighborhood)
+  return { id: String(n._id), nome: n.nome, taxa: n.taxa, ativo: n.ativo }
+}
+
+export function toStore(store) {
+  const s = plain(store)
+  return {
+    whatsapp: s.whatsapp,
+    pixChave: s.pixChave ?? '',
+    pixNome: s.pixNome ?? '',
+  }
+}
+
+export function toOrder(order) {
+  const o = plain(order)
+  return {
+    id: String(o._id),
+    numero: o.numero,
+    cliente: {
+      nome: o.cliente?.nome ?? '',
+      telefone: o.cliente?.telefone ?? '',
+    },
+    endereco: {
+      rua: o.endereco?.rua ?? '',
+      numero: o.endereco?.numero ?? '',
+      bairro: o.endereco?.bairro ?? '',
+      complemento: o.endereco?.complemento ?? '',
+    },
+    itens: (o.itens ?? []).map((item) => ({
+      produtoId: String(item.produto),
+      nome: item.nome,
+      precoUnitario: item.precoUnitario,
+      quantidade: item.quantidade,
+      subtotal: item.subtotal,
+    })),
+    subtotal: o.subtotal,
+    taxaEntrega: o.taxaEntrega,
+    total: o.total,
+    pagamento: o.pagamento,
+    status: o.status,
+    observacao: o.observacao ?? '',
+    criadoEm: o.createdAt,
+  }
+}
