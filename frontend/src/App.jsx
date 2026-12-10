@@ -8,6 +8,9 @@ import HomePage from './pages/public/HomePage.jsx'
 import CatalogPage from './pages/public/CatalogPage.jsx'
 import ProductDetailPage from './pages/public/ProductDetailPage.jsx'
 import PromotionsPage from './pages/public/PromotionsPage.jsx'
+import CartPage from './pages/public/CartPage.jsx'
+import CheckoutPage from './pages/public/CheckoutPage.jsx'
+import OrderPlacedPage from './pages/public/OrderPlacedPage.jsx'
 import LoginPage from './pages/public/LoginPage.jsx'
 import RegisterPage from './pages/public/RegisterPage.jsx'
 import AccessDeniedPage from './pages/public/AccessDeniedPage.jsx'
@@ -31,6 +34,9 @@ function App() {
         <Route path="/produtos" element={<CatalogPage />} />
         <Route path="/produto/:id" element={<ProductDetailPage />} />
         <Route path="/promocoes" element={<PromotionsPage />} />
+        <Route path="/carrinho" element={<CartPage />} />
+        <Route path="/finalizar-compra" element={<CheckoutPage />} />
+        <Route path="/pedido-realizado" element={<OrderPlacedPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/cadastro" element={<RegisterPage />} />
         <Route path="/acesso-negado" element={<AccessDeniedPage />} />

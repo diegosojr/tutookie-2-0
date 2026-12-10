@@ -1,6 +1,7 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAsyncData } from '../../hooks/useAsyncData.js'
+import { useCart } from '../../hooks/useCart.js'
 import {
   getProductById,
   listCategories,
@@ -12,6 +13,8 @@ import StatusMessage from '../../components/StatusMessage.jsx'
 function ProductDetailPage() {
   // "id" vem da rota dinâmica /produto/:id
   const { id } = useParams()
+  const { addItem } = useCart()
+  const [added, setAdded] = useState(false)
 
   // useCallback mantém a mesma função enquanto o id não mudar
   const fetchProduct = useCallback(() => getProductById(id), [id])
@@ -60,6 +63,11 @@ function ProductDetailPage() {
     categories.data.find((c) => c.id === item.categoriaId)?.nome ??
     'Sem categoria'
   const onSale = hasActivePromotion(item)
+
+  function handleAdd() {
+    addItem(item)
+    setAdded(true)
+  }
 
   return (
     <article className="product-detail">
@@ -113,10 +121,21 @@ function ProductDetailPage() {
         <p>{item.descricao}</p>
 
         <div className="product-detail__actions">
+          {item.disponivel && (
+            <button type="button" className="btn" onClick={handleAdd}>
+              Adicionar ao carrinho
+            </button>
+          )}
           <Link to="/produtos" className="btn btn--secondary">
             Voltar ao catálogo
           </Link>
         </div>
+
+        {added && (
+          <p className="form-alert form-alert--success" role="status">
+            Adicionado ao carrinho! <Link to="/carrinho">Ver carrinho</Link>
+          </p>
+        )}
       </div>
     </article>
   )

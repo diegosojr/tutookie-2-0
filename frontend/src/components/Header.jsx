@@ -1,10 +1,12 @@
 import { NavLink } from 'react-router'
 import { useAuth } from '../hooks/useAuth.js'
+import { useCart } from '../hooks/useCart.js'
 
 // Cabeçalho (somente tablet e computador): menu centralizado.
 // No celular, o menu fica na barra inferior (MobileTabBar).
 function Header() {
   const { user } = useAuth()
+  const { count } = useCart()
 
   return (
     <header className="site-header">
@@ -21,6 +23,21 @@ function Header() {
             </li>
             <li>
               <NavLink to="/promocoes">Promoções</NavLink>
+            </li>
+            <li>
+              <NavLink to="/carrinho">
+                Carrinho
+                {count > 0 && (
+                  <>
+                    <span className="cart-badge" aria-hidden="true">
+                      {count}
+                    </span>
+                    <span className="visually-hidden">
+                      ({count} {count === 1 ? 'item' : 'itens'})
+                    </span>
+                  </>
+                )}
+              </NavLink>
             </li>
             {user?.perfil === 'admin' && (
               <li>

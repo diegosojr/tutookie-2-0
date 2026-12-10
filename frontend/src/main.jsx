@@ -16,14 +16,18 @@ import './styles/admin.css'
 import './styles/product-form.css'
 import './styles/store.css'
 import './styles/category-nav.css'
+import './styles/shop.css'
 import { AuthProvider } from './contexts/AuthProvider.jsx'
+import { CartProvider } from './contexts/CartProvider.jsx'
 import App from './App.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <App />
+        <CartProvider>
+          <App />
+        </CartProvider>
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>,

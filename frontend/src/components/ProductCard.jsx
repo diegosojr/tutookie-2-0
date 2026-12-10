@@ -1,9 +1,20 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
+import { useCart } from '../hooks/useCart.js'
 import { formatPrice } from '../utils/format.js'
 
 function ProductCard({ product }) {
+  const { addItem } = useCart()
+  const [added, setAdded] = useState(false)
+
   const promo = Number(product.precoPromocional)
   const hasPromo = promo > 0 && promo < product.preco
+
+  function handleAdd() {
+    addItem(product)
+    setAdded(true)
+    setTimeout(() => setAdded(false), 1500)
+  }
 
   return (
     <article
@@ -50,7 +61,21 @@ function ProductCard({ product }) {
           )}
         </p>
 
-        {!product.disponivel && (
+        {product.disponivel ? (
+          <>
+            <button
+              type="button"
+              className="btn btn--small product-card__add"
+              onClick={handleAdd}
+              aria-label={`Adicionar ${product.nome} ao carrinho`}
+            >
+              {added ? 'Adicionado ✓' : 'Adicionar'}
+            </button>
+            <span className="visually-hidden" role="status">
+              {added ? `${product.nome} adicionado ao carrinho` : ''}
+            </span>
+          </>
+        ) : (
           <p className="product-card__unavailable">Indisponível no momento</p>
         )}
       </div>

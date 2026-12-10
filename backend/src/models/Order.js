@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 
-export const PAYMENTS = ['pix', 'cartao']
+export const PAYMENTS = ['pix', 'cartao', 'dinheiro']
 export const STATUSES = [
   'novo',
   'confirmado',

@@ -60,7 +60,7 @@ export default {
         numero: { type: 'string', example: '100' },
         complemento: { type: 'string', example: 'Apto 2' },
         bairroId: { type: 'string', example: 'COLE-AQUI-O-ID-DO-BAIRRO' },
-        pagamento: { type: 'string', enum: ['pix', 'cartao'], example: 'pix' },
+        pagamento: { type: 'string', enum: ['pix', 'cartao', 'dinheiro'], example: 'pix' },
         observacao: { type: 'string', example: '' },
         itens: {
           type: 'array',

@@ -1,0 +1,402 @@
+import { useCallback, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { useAuth } from '../../hooks/useAuth.js'
+import { useCart } from '../../hooks/useCart.js'
+import { useAsyncData } from '../../hooks/useAsyncData.js'
+import {
+  listNeighborhoods,
+  listMyOrders,
+  createOrder,
+  saveLastOrder,
+  saveCustomer,
+  getSavedCustomer,
+} from '../../services/orderService.js'
+import { formatPrice } from '../../utils/format.js'
+import StatusMessage from '../../components/StatusMessage.jsx'
+
+const FIELD_ORDER = [
+  'nome',
+  'telefone',
+  'rua',
+  'numero',
+  'complemento',
+  'bairroId',
+  'pagamento',
+  'observacao',
+]
+
+const PAYMENTS = [
+  { value: 'pix', label: 'Pix' },
+  { value: 'cartao', label: 'Cartão de crédito' },
+  { value: 'dinheiro', label: 'Dinheiro na entrega' },
+]
+
+const EMPTY_VALUES = {
+  nome: '',
+  telefone: '',
+  rua: '',
+  numero: '',
+  complemento: '',
+  bairroId: '',
+  pagamento: '',
+  observacao: '',
+}
+
+// Dados que já vêm preenchidos: último pedido da conta > dados salvos no
+// navegador > só o nome da conta.
+function buildInitialValues(user, neighborhoods, lastOrder) {
+  if (lastOrder) {
+    const sameNeighborhood = neighborhoods.find(
+      (n) => n.nome.toLowerCase() === lastOrder.endereco.bairro.toLowerCase(),
+    )
+    return {
+      ...EMPTY_VALUES,
+      nome: lastOrder.cliente.nome,
+      telefone: lastOrder.cliente.telefone,
+      rua: lastOrder.endereco.rua,
+      numero: lastOrder.endereco.numero,
+      complemento: lastOrder.endereco.complemento,
+      bairroId: sameNeighborhood?.id ?? '',
+    }
+  }
+
+  const saved = getSavedCustomer()
+  if (saved) {
+    const stillExists = neighborhoods.some((n) => n.id === saved.bairroId)
+    return {
+      ...EMPTY_VALUES,
+      nome: saved.nome ?? '',
+      telefone: saved.telefone ?? '',
+      rua: saved.rua ?? '',
+      numero: saved.numero ?? '',
+      complemento: saved.complemento ?? '',
+      bairroId: stillExists ? saved.bairroId : '',
+    }
+  }
+
+  return { ...EMPTY_VALUES, nome: user?.nome ?? '' }
+}
+
+function CheckoutForm({ user, neighborhoods, lastOrder }) {
+  const navigate = useNavigate()
+  const { items, subtotal, clear } = useCart()
+
+  const [values, setValues] = useState(() =>
+    buildInitialValues(user, neighborhoods, lastOrder),
+  )
+  const [errors, setErrors] = useState({})
+  const [submitError, setSubmitError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  // A taxa vem do bairro escolhido (o servidor confere de novo ao fechar)
+  const selected = neighborhoods.find((n) => n.id === values.bairroId)
+  const fee = selected ? selected.taxa : 0
+  const total = Math.round((subtotal + fee) * 100) / 100
+
+  function handleChange(event) {
+    const { name, value } = event.target
+    setValues((current) => ({ ...current, [name]: value }))
+    setErrors((current) => ({ ...current, [name]: undefined, itens: undefined }))
+    setSubmitError('')
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setErrors({})
+    setSubmitError('')
+    setSubmitting(true)
+
+    try {
+      // Quem valida tudo (e calcula preços, taxa e total) é a API
+      const order = await createOrder({
+        ...values,
+        itens: items.map((item) => ({
+          produtoId: item.productId,
+          quantidade: item.quantidade,
+        })),
+      })
+
+      saveLastOrder(order)
+      saveCustomer({
+        nome: values.nome,
+        telefone: values.telefone,
+        rua: values.rua,
+        numero: values.numero,
+        complemento: values.complemento,
+        bairroId: values.bairroId,
+      })
+      clear()
+      navigate('/pedido-realizado', { replace: true, state: { justPlaced: true } })
+    } catch (error) {
+      const fieldErrors = error.errors ?? {}
+      setErrors(fieldErrors)
+      setSubmitError(error.message)
+      const first = FIELD_ORDER.find((name) => fieldErrors[name])
+      if (first) document.getElementById(`pedido-${first}`)?.focus()
+      setSubmitting(false)
+    }
+  }
+
+  function fieldProps(name) {
+    return {
+      id: `pedido-${name}`,
+      name,
+      value: values[name],
+      onChange: handleChange,
+      'aria-invalid': errors[name] ? 'true' : undefined,
+      'aria-describedby': errors[name] ? `pedido-${name}-error` : undefined,
+    }
+  }
+
+  function renderError(name) {
+    return (
+      errors[name] && (
+        <p className="field__error" id={`pedido-${name}-error`}>
+          {errors[name]}
+        </p>
+      )
+    )
+  }
+
+  return (
+    <div className="checkout">
+      <form className="checkout__form" onSubmit={handleSubmit} noValidate>
+        {!user && (
+          <p className="field__hint">
+            Já tem conta?{' '}
+            <Link to="/login" state={{ from: '/finalizar-compra' }}>
+              Entre
+            </Link>{' '}
+            para preencher mais rápido. Ou finalize sem conta, é só preencher
+            abaixo.
+          </p>
+        )}
+
+        {submitError && (
+          <p className="form-alert" role="alert">
+            {submitError}
+            {errors.itens && (
+              <>
+                {' '}
+                <Link to="/carrinho">Voltar ao carrinho</Link>
+              </>
+            )}
+          </p>
+        )}
+
+        <fieldset>
+          <legend>Seus dados</legend>
+          <div className="checkout__fields">
+            <div className="field">
+              <label htmlFor="pedido-nome">Nome</label>
+              <input type="text" autoComplete="name" {...fieldProps('nome')} />
+              {renderError('nome')}
+            </div>
+
+            <div className="field">
+              <label htmlFor="pedido-telefone">Telefone (com DDD)</label>
+              <input
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="(83) 99999-9999"
+                {...fieldProps('telefone')}
+              />
+              {renderError('telefone')}
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Endereço de entrega</legend>
+          <div className="checkout__fields">
+            <div className="field">
+              <label htmlFor="pedido-rua">Rua</label>
+              <input type="text" autoComplete="address-line1" {...fieldProps('rua')} />
+              {renderError('rua')}
+            </div>
+
+            <div className="form-row">
+              <div className="field">
+                <label htmlFor="pedido-numero">Número</label>
+                <input type="text" autoComplete="off" {...fieldProps('numero')} />
+                {renderError('numero')}
+              </div>
+
+              <div className="field">
+                <label htmlFor="pedido-complemento">Complemento (opcional)</label>
+                <input type="text" autoComplete="address-line2" {...fieldProps('complemento')} />
+                {renderError('complemento')}
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="pedido-bairroId">Bairro</label>
+              <select {...fieldProps('bairroId')}>
+                <option value="">Selecione o bairro</option>
+                {neighborhoods.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.nome} — entrega {formatPrice(n.taxa)}
+                  </option>
+                ))}
+              </select>
+              {renderError('bairroId')}
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Forma de pagamento</legend>
+          <div className="pay-options">
+            {PAYMENTS.map((payment, index) => (
+              <label key={payment.value} className="pay-option">
+                <input
+                  type="radio"
+                  name="pagamento"
+                  id={index === 0 ? 'pedido-pagamento' : undefined}
+                  value={payment.value}
+                  checked={values.pagamento === payment.value}
+                  onChange={handleChange}
+                  aria-describedby={errors.pagamento ? 'pedido-pagamento-error' : undefined}
+                />
+                {payment.label}
+              </label>
+            ))}
+          </div>
+          {renderError('pagamento')}
+        </fieldset>
+
+        <div className="field">
+          <label htmlFor="pedido-observacao">Observações (opcional)</label>
+          <textarea {...fieldProps('observacao')} />
+          {renderError('observacao')}
+        </div>
+
+        <button type="submit" className="btn btn--block" disabled={submitting}>
+          {submitting ? 'Enviando pedido...' : 'Finalizar pedido'}
+        </button>
+      </form>
+
+      <aside className="summary" aria-labelledby="resumo-title">
+        <h2 id="resumo-title">Resumo do pedido</h2>
+        <ul className="summary__lines">
+          {items.map((item) => (
+            <li key={item.productId} className="summary__row">
+              <span>
+                {item.quantidade}x {item.nome}
+              </span>
+              <span>{formatPrice(item.preco * item.quantidade)}</span>
+            </li>
+          ))}
+        </ul>
+
+        <p className="summary__row">
+          <span>Subtotal</span>
+          <span>{formatPrice(subtotal)}</span>
+        </p>
+        <p className="summary__row">
+          <span>Entrega</span>
+          <span>{selected ? formatPrice(fee) : 'Selecione o bairro'}</span>
+        </p>
+        <p className="summary__row summary__row--total">
+          <span>Total</span>
+          <span>{formatPrice(total)}</span>
+        </p>
+        <p className="summary__note">
+          Depois de finalizar, você envia o pedido pelo WhatsApp para
+          confirmarmos o pagamento.
+        </p>
+        <Link to="/carrinho" className="link-button">
+          Voltar ao carrinho
+        </Link>
+      </aside>
+    </div>
+  )
+}
+
+function CheckoutPage() {
+  const { user } = useAuth()
+  const { items } = useCart()
+
+  const neighborhoods = useAsyncData(listNeighborhoods)
+
+  // Cliente logado: busca o último pedido para preencher os dados
+  const loadMyOrders = useCallback(
+    () => (user ? listMyOrders() : Promise.resolve([])),
+    [user],
+  )
+  const myOrders = useAsyncData(loadMyOrders)
+
+  const header = (
+    <header className="page-header">
+      <h1>Finalizar compra</h1>
+    </header>
+  )
+
+  if (items.length === 0) {
+    return (
+      <>
+        {header}
+        <StatusMessage
+          type="empty"
+          title="Seu carrinho está vazio"
+          message="Adicione produtos antes de finalizar a compra."
+        >
+          <Link to="/produtos" className="btn">
+            Ver produtos
+          </Link>
+        </StatusMessage>
+      </>
+    )
+  }
+
+  if (neighborhoods.status === 'loading' || myOrders.status === 'loading') {
+    return (
+      <>
+        {header}
+        <StatusMessage type="loading" title="Carregando..." />
+      </>
+    )
+  }
+
+  if (neighborhoods.status === 'error') {
+    return (
+      <>
+        {header}
+        <StatusMessage
+          type="error"
+          title="Não foi possível carregar os bairros"
+          message={neighborhoods.error.message}
+          onRetry={neighborhoods.reload}
+        />
+      </>
+    )
+  }
+
+  const active = neighborhoods.data.filter((n) => n.ativo)
+
+  if (active.length === 0) {
+    return (
+      <>
+        {header}
+        <StatusMessage
+          type="empty"
+          title="Entrega indisponível no momento"
+          message="Ainda não há bairros atendidos. Volte em breve."
+        />
+      </>
+    )
+  }
+
+  
+  const lastOrder = myOrders.status === 'success' ? (myOrders.data[0] ?? null) : null
+
+  return (
+    <>
+      {header}
+      <CheckoutForm user={user} neighborhoods={active} lastOrder={lastOrder} />
+    </>
+  )
+}
+
+export default CheckoutPage
