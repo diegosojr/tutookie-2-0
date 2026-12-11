@@ -261,21 +261,28 @@ Outras regras:
 | `*` | Página 404 | Pública |
 
 - **Estados:** carregamento, erro (com "Tentar novamente") e lista vazia em todas as telas.
-  No Dashboard há "Ferramentas de demonstração" para simular erro e lista vazia.
+
 - **Erros da API** (400, 401, 409) são mostrados em cada campo dos formulários.
 - **Acessibilidade e responsividade:** HTML semântico, navegação por teclado, foco visível,
   rótulos nos campos, layout mobile first com barra de navegação inferior no celular.
 - O frontend da Fase 1 (catálogo, painel e identidade visual) foi mantido e agora usa a API.
 
+## Loja online: carrinho, pedidos e entrega por bairro
+
+Além dos requisitos da entrega, a loja já funciona como e-commerce simples:
+
+- **Carrinho** (`/carrinho`) e **finalização** (`/finalizar-compra`): nome, telefone, endereço e bairro. A **taxa de entrega** é calculada pelo servidor, de acordo com o bairro cadastrado.
+- **Pagamento manual:** Pix, cartão de crédito ou dinheiro na entrega. Cada opção abre um pop-up com o botão do **WhatsApp** da loja (mensagem pronta com o pedido) e, no Pix, a chave para copiar.
+- **Número do pedido** sequencial (1, 2, 3...), gerado pelo servidor.
+- **Painel admin:** telas de **Pedidos** (com status), **Bairros e taxas** e **Dados da loja** (WhatsApp e chave Pix).
+- Rotas da API extras: `GET/POST/PUT/DELETE /api/bairros`, `POST /api/pedidos` (visitante ou cliente logado), `GET /api/pedidos` e `PATCH /api/pedidos/:id/status` (admin), `GET /api/pedidos/meus` (cliente logado), `GET/PUT /api/loja`.
+
 ## Limitações e próximos passos
 
-- A logomarca, o banner e o ícone enviados em **Configurações** ficam no navegador
-  (`localStorage`); sem eles, valem as imagens padrão em `frontend/public/images`.
-- Imagens de produtos são guardadas no próprio documento do MongoDB (reduzidas no
-  navegador; limite aproximado de 800 KB por imagem).
-- Não há carrinho, pedidos, pagamento nem deploy nesta versão.
-- Próximos passos: carrinho e pedidos, cadastro de endereço (busca por CEP), upload de
-  imagens em armazenamento externo, meio de pagamento e publicação (deploy) da API e do site.
+- A logomarca, o banner e o ícone enviados em **Imagens** ficam no navegador (`localStorage`); sem eles, valem as imagens padrão em `frontend/public/images`.
+- As fotos dos produtos são cortadas em formato quadrado e guardadas no próprio documento do MongoDB (reduzidas no navegador).
+- O pagamento é **manual** (combinado pelo WhatsApp): não há pagamento automático nem deploy nesta versão.
+- Próximos passos: pagamento automático, publicação (deploy) da API e do site, upload de imagens em armazenamento externo e notificação de novos pedidos.
 
 ## Histórico
 
