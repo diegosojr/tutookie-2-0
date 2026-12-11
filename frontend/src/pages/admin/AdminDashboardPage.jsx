@@ -1,52 +1,9 @@
-import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../hooks/useAuth.js'
 import { useAsyncData } from '../../hooks/useAsyncData.js'
 import { getProductStats } from '../../services/productService.js'
 import { getNewOrdersCount } from '../../services/adminService.js'
-import { getDemoFlags, setDemoFlag } from '../../services/demoFlags.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
-
-// Caixinhas para simular erro e lista vazia na apresentação.
-function DemoTools() {
-  const [flags, setFlags] = useState(() => getDemoFlags())
-
-  function toggle(name, value) {
-    setDemoFlag(name, value)
-    setFlags(getDemoFlags())
-  }
-
-  return (
-    <section className="admin-card" aria-labelledby="demo-title">
-      <h2 id="demo-title">Ferramentas de demonstração</h2>
-      <p>
-        Use na apresentação para mostrar os estados de erro e de lista vazia. A
-        alteração vale na próxima vez que os dados forem carregados (recarregue
-        a página ou use &quot;Tentar novamente&quot;).
-      </p>
-
-      <div className="field field--check">
-        <input
-          id="demo-error"
-          type="checkbox"
-          checked={flags.error}
-          onChange={(event) => toggle('error', event.target.checked)}
-        />
-        <label htmlFor="demo-error">Simular erro de carregamento</label>
-      </div>
-
-      <div className="field field--check">
-        <input
-          id="demo-empty"
-          type="checkbox"
-          checked={flags.empty}
-          onChange={(event) => toggle('empty', event.target.checked)}
-        />
-        <label htmlFor="demo-empty">Simular lista de produtos vazia</label>
-      </div>
-    </section>
-  )
-}
 
 function AdminDashboardPage() {
   const { user } = useAuth()
@@ -120,8 +77,6 @@ function AdminDashboardPage() {
           Cadastrar produto
         </Link>
       </div>
-
-      <DemoTools />
     </>
   )
 }

@@ -101,3 +101,28 @@
   object-fit: cover;
   border-radius: var(--radius-sm);
 }
+
+.site-footer__grid {
+  display: grid;
+  gap: var(--space-6);
+}
+
+@media (min-width: 48rem) {
+  .site-footer__grid {
+    grid-template-columns: 1.2fr 1fr 1fr;
+  }
+}
+
+.site-footer address {
+  font-style: normal;
+}
+
+.site-footer__title {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.site-footer a {
+  color: var(--color-cream);
+}

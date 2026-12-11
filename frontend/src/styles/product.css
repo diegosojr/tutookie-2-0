@@ -90,3 +90,7 @@
     gap: var(--space-12);
   }
 }
+
+.product-detail__media {
+  aspect-ratio: 1 / 1;
+}

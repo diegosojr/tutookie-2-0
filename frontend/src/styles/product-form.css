@@ -58,3 +58,7 @@
   flex-wrap: wrap;
   gap: var(--space-3);
 }
+
+.image-preview img {
+  aspect-ratio: 1 / 1;
+}

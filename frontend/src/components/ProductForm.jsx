@@ -57,7 +57,7 @@ function ProductForm({ product, categories, onSubmit, submitLabel }) {
     setErrors((current) => ({ ...current, imagem: undefined }))
 
     try {
-      const dataUrl = await processImageFile(file)
+      const dataUrl = await processImageFile(file, { square: true })
       setValues((current) => ({ ...current, imagem: dataUrl }))
     } catch (error) {
       setErrors((current) => ({ ...current, imagem: error.message }))
@@ -287,7 +287,7 @@ function ProductForm({ product, categories, onSubmit, submitLabel }) {
         />
         <p className="field__hint" id="dica-imagem">
           JPG, PNG ou WebP, de até {MAX_FILE_SIZE_MB} MB. A imagem é reduzida
-          automaticamente antes de ser salva.
+          automaticamente e cortada em formato quadrado (o centro da foto). Para escolher o recorte, deixe a foto quadrada antes de enviar.
         </p>
         {imageBusy && (
           <p className="field__hint" role="status">
