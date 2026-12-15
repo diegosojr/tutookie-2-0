@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router'
 import { useCart } from '../../hooks/useCart.js'
 import { formatPrice } from '../../utils/format.js'
@@ -16,8 +17,14 @@ function CartPage() {
     clear,
     requiresSchedule,
     scheduleLeadHours,
-  } =
-      useCart()
+    refreshCart,
+    hasProblems,
+  } = useCart()
+
+  // Preços e produtos podem ter mudado desde que o cliente escolheu
+  useEffect(() => {
+    refreshCart()
+  }, [refreshCart])
 
   if (items.length === 0) {
     return (
@@ -54,6 +61,11 @@ function CartPage() {
               </p>
               {describeDetails(item) && (
                 <p className="item-choices">{describeDetails(item)}</p>
+              )}
+              {item.problema && (
+                <p className="field__error" role="alert">
+                  {item.problema}
+                </p>
               )}
 
               <div className="cart-item__row">
@@ -120,9 +132,15 @@ function CartPage() {
           )}
           
           <div className="summary__actions">
-            <Link to="/finalizar-compra" className="btn">
-              Finalizar compra
-            </Link>
+            {hasProblems ? (
+              <p className="field__error">
+                Remova os produtos com aviso para finalizar a compra.
+              </p>
+            ) : (
+              <Link to="/finalizar-compra" className="btn">
+                Finalizar compra
+              </Link>
+            )}
             <Link to="/produtos" className="btn btn--secondary">
               Continuar comprando
             </Link>

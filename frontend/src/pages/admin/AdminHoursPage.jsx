@@ -105,14 +105,14 @@ function HoursForm({ initial }) {
                     }
                     aria-describedby={nextDay ? `madrugada-${weekday}` : undefined}
                   />
-                  {nextDay && (
-                    <span id={`madrugada-${weekday}`} className="hours-form__next">
-                      fecha na madrugada de {nextDay}
-                    </span>
-                  )}
                 </div>
               ) : (
                 <span className="status-tag status-tag--no">Fechada</span>
+              )}
+              {day.aberto && nextDay && (
+                <span id={`madrugada-${weekday}`} className="hours-form__next">
+                  fecha na madrugada de {nextDay}
+                </span>
               )}
             </li>
           )

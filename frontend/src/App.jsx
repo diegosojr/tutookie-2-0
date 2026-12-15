@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router'
 import { useRouteTitle } from './hooks/useRouteTitle.js'
+import { useScrollToTop } from './hooks/useScrollToTop.js'
 import { useFavicon } from './hooks/useFavicon.js'
 import { useAuth } from './hooks/useAuth.js'
 import OrderAlerts from './components/OrderAlerts.jsx'
@@ -40,6 +41,7 @@ import AdminSettingsPage from './pages/admin/AdminSettingsPage.jsx'
 
 function App() {
   useRouteTitle()
+  useScrollToTop()
   useFavicon()
   const { isAdmin } = useAuth()
 

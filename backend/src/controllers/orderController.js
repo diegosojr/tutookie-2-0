@@ -69,7 +69,16 @@ export async function createOrder(req, res) {
   const horaAgendamento = text(body.horaAgendamento)
   let agendamento = null
 
-  if (dataAgendamento || horaAgendamento || cart.mustSchedule || !storeOpen) {
+  // O cliente marcou "Agendar": sem a data, avisa em vez de virar imediato
+  const wantsSchedule = body.entregaTipo === 'agendada'
+
+  if (
+    dataAgendamento ||
+    horaAgendamento ||
+    wantsSchedule ||
+    cart.mustSchedule ||
+    !storeOpen
+  ) {
     const now = Date.now()
 
     if (!dataAgendamento) {

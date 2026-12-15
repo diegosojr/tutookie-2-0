@@ -103,7 +103,12 @@ export function getStoreStatus(store, now) {
       ? store.horarios[yesterday]
       : null
   if (current) {
-    return { open: true, title: 'Loja aberta', detail: `até ${current.fecha}` }
+    const allDay = current.abre === current.fecha
+    return {
+      open: true,
+      title: 'Loja aberta',
+      detail: allDay ? '24 horas' : `até ${current.fecha}`,
+    }
   }
 
   // Procura a próxima abertura, começando por hoje

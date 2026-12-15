@@ -651,13 +651,14 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
 
 function CheckoutPage() {
   const { user } = useAuth()
-  const { items } = useCart()
+  const { items, hasProblems, refreshCart } = useCart()
   const { store, refreshStore } = useStore()
 
-  // Confere o horário de funcionamento mais recente ao abrir a página
+  // Confere o horário de funcionamento e os preços ao abrir a página
   useEffect(() => {
     refreshStore()
-  }, [refreshStore])
+    refreshCart()
+  }, [refreshStore, refreshCart])
 
   const neighborhoods = useAsyncData(listNeighborhoods)
 
@@ -746,6 +747,12 @@ function CheckoutPage() {
   return (
     <>
       {header}
+      {hasProblems && (
+        <p className="form-alert" role="alert">
+          Um produto do carrinho mudou ou ficou indisponível.{' '}
+          <Link to="/carrinho">Revisar o carrinho</Link>
+        </p>
+      )}
       <CheckoutForm user={user} neighborhoods={active} lastOrder={lastOrder.data} />
     </>
   )

@@ -230,6 +230,12 @@
   font-size: 0.875rem;
 }
 
+@media (min-width: 40rem) {
+  .hours-form__next {
+    text-align: right;
+  }
+}
+
 .hours-form__copy {
   justify-self: start;
 }

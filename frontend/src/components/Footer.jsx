@@ -43,9 +43,11 @@ function Footer() {
                   <div key={weekday}>
                     <dt>{WEEKDAYS[weekday].replace('-feira', '')}</dt>
                     <dd>
-                      {day.aberto
-                        ? `${day.abre} – ${day.fecha}`
-                        : 'Fechada'}
+                      {!day.aberto
+                        ? 'Fechada'
+                        : day.abre === day.fecha
+                          ? '24 horas'
+                          : `${day.abre} – ${day.fecha}`}
                     </dd>
                   </div>
                 )

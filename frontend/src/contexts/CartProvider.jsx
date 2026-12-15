@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CartContext } from './CartContext.js'
+import { getProductById } from '../services/productService.js'
+import { refreshCartItem } from '../utils/cart.js'
 import { getFinalPrice } from '../utils/product.js'
 
 const CART_KEY = 'tutookie:cart'
@@ -69,6 +71,7 @@ export function CartProvider({ children }) {
       complementos: complements,
       porEncomenda: Boolean(product.porEncomenda),
       antecedenciaHoras: Number(product.antecedenciaHoras) || 0,
+      problema: '',
     }
 
     setItems((current) => {
@@ -115,6 +118,27 @@ export function CartProvider({ children }) {
 
   const clear = useCallback(() => setItems([]), [])
 
+  // Confere com a loja: preço novo, produto indisponível ou opção que mudou.
+  // Sem conexão, o carrinho fica como está.
+  const refreshCart = useCallback(async () => {
+    const ids = [...new Set(readCart().map((item) => item.productId))]
+    const found = new Map()
+    await Promise.all(
+      ids.map((id) =>
+        getProductById(id)
+          .then((product) => found.set(id, product))
+          .catch(() => {}),
+      ),
+    )
+    setItems((current) =>
+      current.map((item) =>
+        found.has(item.productId)
+          ? refreshCartItem(item, found.get(item.productId))
+          : item,
+      ),
+    )
+  }, [])
+
   const value = useMemo(
     () => ({
       items,
@@ -133,8 +157,10 @@ export function CartProvider({ children }) {
       setQuantity,
       removeItem,
       clear,
+      refreshCart,
+      hasProblems: items.some((item) => item.problema),
     }),
-    [items, addItem, setQuantity, removeItem, clear],
+    [items, addItem, setQuantity, removeItem, clear, refreshCart],
   )
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
