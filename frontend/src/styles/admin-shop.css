@@ -270,7 +270,8 @@
 @media (max-width: 47.99rem) {
   .order-alerts {
     bottom: calc(var(--tabbar-height) + var(--space-3));
-    max-height: calc(100vh - var(--tabbar-height) - 2 * var(--space-4));
+    /* Deixa ver o painel atrás do aviso */
+    max-height: 60vh;
   }
 }
 

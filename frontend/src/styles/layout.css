@@ -63,7 +63,9 @@
 
 .tabbar ul {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);  margin: 0;
+  grid-template-columns: repeat(5, auto);
+  justify-content: space-between;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -73,8 +75,9 @@
   align-items: center;
   justify-content: center;
   min-height: var(--tabbar-height);
-  padding: var(--space-2);
-  font-size: 0.8125rem;
+  padding: var(--space-2) clamp(0.2rem, 1.5vw, 0.5rem);
+  font-size: clamp(0.75rem, 3.4vw, 0.8125rem);
+  white-space: nowrap;
   color: var(--color-text);
   text-decoration: none;
 }

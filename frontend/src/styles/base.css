@@ -12,6 +12,8 @@ body {
   line-height: 1.6;
   color: var(--color-text);
   background: var(--color-cream);
+  /* Palavra comprida quebra em vez de empurrar a página para o lado */
+  overflow-wrap: anywhere;
 }
 
 h1,

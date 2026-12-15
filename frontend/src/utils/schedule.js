@@ -149,9 +149,12 @@ export function latestDate() {
 }
 
 // Explica o funcionamento no dia escolhido
-export function describeDay(dateText, hours) {
+export function describeDay(dateText, hours, hasSlots = true) {
   const weekday = weekdayOf(dateText)
   const periods = periodsOf(hours, weekday)
+  if (periods.length > 0 && !hasSlots) {
+    return 'Não há mais horários livres nesta data. Escolha outra.'
+  }
   return periods.length > 0
     ? `${WEEKDAYS[weekday]}: horários ${describePeriods(periods)}.`
     : `${WEEKDAYS[weekday]}: a loja não abre. Escolha outra data.`

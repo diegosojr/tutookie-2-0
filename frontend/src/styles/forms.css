@@ -58,3 +58,21 @@
 .field [aria-invalid='true'] {
   border-color: #b3261e;
 }
+
+/* No iPhone, data e hora ignoram a largura do campo e passam da margem
+   enquanto usam a aparência do próprio aparelho. */
+input[type='date'],
+input[type='time'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+}
+
+input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+/* Texto comprido ao lado não encolhe a caixinha */
+.field--check input {
+  flex-shrink: 0;
+}

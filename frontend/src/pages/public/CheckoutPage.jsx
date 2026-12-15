@@ -490,7 +490,7 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
               </div>
               <p className="field__hint">
                 {values.dataAgendamento
-                  ? describeDay(values.dataAgendamento, hours)
+                  ? describeDay(values.dataAgendamento, hours, slots.length > 0)
                   : 'Os horários seguem o funcionamento da loja em cada dia.'}
               </p>
             </>
@@ -580,7 +580,7 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
 
         <div className="field">
           <label htmlFor="pedido-observacao">Observações (opcional)</label>
-          <textarea {...fieldProps('observacao')} />
+          <textarea maxLength={200} {...fieldProps('observacao')} />
           {renderError('observacao')}
         </div>
 

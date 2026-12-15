@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 
 // Janela de confirmação (usa o <dialog> nativo do navegador).
 // O navegador já prende o foco do teclado dentro dela e fecha com Esc.
@@ -13,6 +13,8 @@ function ConfirmDialog({
   onCancel,
 }) {
   const dialogRef = useRef(null)
+  // Pode haver mais de uma janela na mesma tela
+  const id = useId()
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -25,16 +27,16 @@ function ConfirmDialog({
     <dialog
       ref={dialogRef}
       className="dialog"
-      aria-labelledby="dialog-title"
-      aria-describedby="dialog-message"
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-message`}
       onCancel={(event) => {
         // Esc: usamos nossa própria função para fechar
         event.preventDefault()
         if (!busy) onCancel()
       }}
     >
-      <h2 id="dialog-title">{title}</h2>
-      <p id="dialog-message">{message}</p>
+      <h2 id={`${id}-title`}>{title}</h2>
+      <p id={`${id}-message`}>{message}</p>
       <div className="dialog__actions">
         <button
           type="button"

@@ -94,3 +94,7 @@
 .product-detail__media {
   aspect-ratio: 1 / 1;
 }
+
+.product-detail > * {
+  min-width: 0;
+}

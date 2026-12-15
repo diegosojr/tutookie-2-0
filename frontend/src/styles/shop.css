@@ -622,3 +622,28 @@
     font-size: 0.6875rem;
   }
 }
+
+/* ---------- Ajustes de espaço e alinhamento ---------- */
+.cart-item > .link-button {
+  justify-self: start;
+}
+
+.pay-options + .field__hint {
+  margin-top: var(--space-3);
+}
+
+.pay-option input {
+  flex-shrink: 0;
+}
+
+.cart-layout > *,
+.checkout > *,
+.placed > * {
+  min-width: 0;
+}
+
+/* O valor não quebra no meio quando o nome do produto é comprido */
+.summary__row > span:last-child {
+  flex-shrink: 0;
+  max-width: 60%;
+}

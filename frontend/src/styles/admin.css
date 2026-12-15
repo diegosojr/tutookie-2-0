@@ -269,3 +269,8 @@
   gap: var(--space-3);
   margin-top: var(--space-6);
 }
+
+/* A tabela rola para o lado: as palavras ficam inteiras */
+.admin-table {
+  overflow-wrap: break-word;
+}
