@@ -130,3 +130,21 @@ body {
     padding-bottom: 0;
   }
 }
+
+/* Página só de texto (política de privacidade) */
+.text-page {
+  max-width: 44rem;
+}
+
+.text-page h2 {
+  margin-top: 2rem;
+  font-size: 1.25rem;
+}
+
+.text-page ul {
+  padding-left: 1.25rem;
+}
+
+.text-page li {
+  margin-bottom: 0.5rem;
+}

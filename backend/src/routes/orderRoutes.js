@@ -3,6 +3,7 @@ import asyncHandler from '../utils/asyncHandler.js'
 import authenticate from '../middlewares/authenticate.js'
 import authorize from '../middlewares/authorize.js'
 import optionalAuth from '../middlewares/optionalAuth.js'
+import { rateLimit } from '../middlewares/rateLimit.js'
 import {
   createOrder,
   listOrders,
@@ -17,8 +18,14 @@ import {
 
 const router = Router()
 
+const orderLimit = rateLimit({
+  max: 20,
+  minutes: 15,
+  message: 'Muitos pedidos seguidos. Aguarde alguns minutos ou fale com a loja.',
+})
+
 // Comprar não exige login (se estiver logado, o pedido fica na conta)
-router.post('/', optionalAuth, asyncHandler(createOrder))
+router.post('/', orderLimit, optionalAuth, asyncHandler(createOrder))
 
 // "/meus", "/alertas" e "/exportar" precisam vir ANTES de "/:id"
 router.get('/meus', authenticate, asyncHandler(listMyOrders))

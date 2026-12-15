@@ -99,6 +99,10 @@ function RegisterPage() {
           </div>
         ))}
 
+        <p className="field__hint">
+          Ao criar a conta, seus dados são usados como explica a nossa{' '}
+          <Link to="/privacidade">política de privacidade</Link>.
+        </p>
         <button type="submit" className="btn btn--block" disabled={submitting}>
           {submitting ? 'Criando conta...' : 'Criar conta'}
         </button>

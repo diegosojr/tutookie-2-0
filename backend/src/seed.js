@@ -1,7 +1,7 @@
 import 'dotenv/config'
 import mongoose from 'mongoose'
 import bcrypt from 'bcryptjs'
-import { connectDB } from './config/db.js'
+import { connectDB, DEV_DB } from './config/db.js'
 import Category from './models/Category.js'
 import Product from './models/Product.js'
 import User from './models/User.js'
@@ -40,7 +40,11 @@ const users = [
 ]
 
 try {
-  await connectDB()
+  // O seed apaga os dados: nunca pode rodar no banco da loja publicada
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('O seed não pode ser usado na loja publicada.')
+  }
+  await connectDB(DEV_DB)
 
   await Promise.all([Category.deleteMany({}), Product.deleteMany({}), User.deleteMany({})])
   await Promise.all([Category.init(), Product.init(), User.init()]) // garante os índices

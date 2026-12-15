@@ -583,6 +583,10 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
           {renderError('observacao')}
         </div>
 
+        <p className="field__hint">
+          Ao finalizar, seus dados são usados como explica a nossa{' '}
+          <Link to="/privacidade">política de privacidade</Link>.
+        </p>
         <button type="submit" className="btn btn--block" disabled={submitting}>
           {submitting ? 'Enviando pedido...' : 'Finalizar pedido'}
         </button>

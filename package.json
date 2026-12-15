@@ -1,0 +1,13 @@
+{
+  "name": "tutookie-loja",
+  "private": true,
+  "description": "Publicação: monta o site e inicia a API, que também entrega as páginas",
+  "main": "server.cjs",
+  "scripts": {
+    "build": "npm ci --prefix backend --omit=dev && npm ci --prefix frontend --include=dev && npm run build --prefix frontend",
+    "start": "node server.cjs"
+  },
+  "engines": {
+    "node": ">=22.22.0"
+  }
+}

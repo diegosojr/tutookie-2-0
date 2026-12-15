@@ -11,22 +11,28 @@ import orderRoutes from './routes/orderRoutes.js'
 import couponRoutes from './routes/couponRoutes.js'
 import storeRoutes from './routes/storeRoutes.js'
 import errorHandler from './middlewares/errorHandler.js'
+import { servePages, setupSite } from './site.js'
 
 const app = express()
+const isProduction = process.env.NODE_ENV === 'production'
+app.disable('x-powered-by')
 
-// Na hospedagem, quantos servidores ficam na frente da API. Sem isso, o limite
-// de tentativas de login não enxerga o endereço verdadeiro de cada visitante.
-if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY))
-
-// Permite que o frontend (outra porta) chame esta API
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173' }))
+if (isProduction) {
+  setupSite(app)
+} else {
+  // Permite que o frontend (outra porta) chame esta API. Na loja publicada não
+  // precisa: o site e a API ficam no mesmo endereço.
+  app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173' }))
+}
 
 // Permite receber dados em JSON (limite maior por causa das imagens dos produtos)
 app.use(express.json({ limit: '5mb' }))
 
-// Documentação da API (Swagger)
-app.get('/', (req, res) => res.redirect('/docs'))
-app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec))
+// Documentação da API (Swagger): só no computador, não na loja publicada
+if (!isProduction) {
+  app.get('/', (req, res) => res.redirect('/docs'))
+  app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec))
+}
 
 // Rota de teste: mostra se a API e o banco estão funcionando
 app.get('/api/health', (req, res) => {
@@ -45,6 +51,8 @@ app.use('/api/bairros', neighborhoodRoutes)
 app.use('/api/pedidos', orderRoutes)
 app.use('/api/cupons', couponRoutes)
 app.use('/api/loja', storeRoutes)
+
+if (isProduction) servePages(app)
 
 // Qualquer rota que não existe cai aqui (erro 404)
 app.use((req, res) => {

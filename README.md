@@ -96,7 +96,8 @@ tutookie-2-0/
 │   │   ├── App.jsx e main.jsx
 │   ├── .env.example
 │   └── package.json
-├── ferramentas/            script do atalho "Painel Tutookie" (impressão direta)
+├── ferramentas/            scripts do atalho do painel e do backup diário
+├── package.json e server.cjs   usados só na publicação
 └── README.md
 ```
 
@@ -136,7 +137,7 @@ Mac/Linux: `cp .env.example .env`) e preencha:
 | `MONGODB_URI` | *Connection string* do MongoDB |
 | `JWT_SECRET` | Sequência longa e aleatória usada para assinar os tokens |
 | `JWT_EXPIRES_IN` | Validade do token (padrão `7d`) |
-| `TRUST_PROXY` | Opcional, só na hospedagem: quantos proxies ficam na frente da API (ex.: `1`) |
+| `MONGODB_DB` | Opcional: nome do banco (padrão `tutookie`; a loja publicada usa `tutookie_producao`) |
 
 Popule o banco e inicie a API:
 
@@ -297,6 +298,7 @@ Outras regras:
 - CORS restrito ao endereço do frontend (`CLIENT_URL`).
 - **Bloqueio de tentativas de login:** 5 senhas erradas para a mesma conta bloqueiam novas tentativas por 15 minutos.
 - Trocar a senha **encerra os logins** abertos nos outros aparelhos.
+- Na loja publicada, há limite de pedidos e cadastros seguidos do mesmo endereço, e o Swagger fica desligado.
 
 ## Frontend
 
@@ -313,6 +315,7 @@ Outras regras:
 | `/login` | Login | Pública |
 | `/cadastro` | Criar conta | Pública |
 | `/alterar-senha` e `/admin/senha` | Troca de senha | Logado |
+| `/privacidade` | Política de privacidade | Pública |
 | `/acesso-negado` | Aviso de acesso negado | Pública |
 | `/admin` | Dashboard (indicadores vindos do banco) | Admin |
 | `/admin/produtos` | Lista de produtos (filtros e paginação) | Admin |
@@ -395,6 +398,36 @@ O script também desliga o rodapé do Chrome no painel, que fazia a impressora p
 - Filtros por período (compra ou entrega agendada), status, pagamento, entrega ou retirada, bairro e cliente, com atalhos como "Entregas agendadas para hoje" e "Este mês".
 - Totais dos pedidos filtrados e botão para **baixar a planilha (CSV)**, que abre no Excel.
 
+## Publicação e backup
+
+A loja publicada usa a **Hostinger** (Node.js), no endereço `tutookiecookies.com.br`, com a
+API e o site juntos em um aplicativo só. Na pasta principal, `npm run build` monta tudo e
+`server.cjs` inicia. Configuração do aplicativo no painel da Hostinger:
+
+| Campo | Valor |
+|---|---|
+| Framework | Express |
+| Versão do Node.js | 24 |
+| Diretório raiz | pasta principal do repositório (`/`) |
+| Comando de build | `build` |
+| Arquivo de entrada | `server.cjs` |
+| Variáveis de ambiente | importar `backend/.env.producao` (`MONGODB_URI` e `JWT_SECRET`) |
+
+O banco é separado, `tutookie_producao`, no mesmo cluster do MongoDB Atlas. O banco `tutookie`
+continua sendo o dos testes no computador.
+
+Na pasta `backend`:
+
+| Comando | O que faz |
+|---|---|
+| `npm run producao:preparar` | Cria o banco da loja publicada com o catálogo e as configurações atuais, sem pedidos nem usuários de teste, cadastra o administrador e gera o `backend/.env.producao` |
+| `npm run backup` | Salva uma cópia completa em `Documentos\Backup Tutookie` (guarda as 30 últimas) |
+| `npm run restaurar -- "arquivo" banco_novo` | Recupera uma cópia em um banco **novo**; depois, defina `MONGODB_DB` com esse nome na Hostinger |
+
+Para fazer o backup todo dia, rode `ferramentas/agendar-backup.ps1` uma vez. O arquivo
+`ultimo-backup.txt`, na pasta das cópias, mostra se o último deu certo. As cópias têm
+dados de clientes: não compartilhe.
+
 ## Limitações e próximos passos
 
 - A logomarca, o banner e o ícone enviados em **Imagens** ficam no banco de dados e aparecem para todos; sem eles, valem as imagens padrão em `frontend/public/images`.
@@ -403,8 +436,8 @@ O script também desliga o rodapé do Chrome no painel, que fazia a impressora p
 - O som e a impressão dependem de o painel estar aberto, e a impressão automática vale para pedidos aceitos nas últimas 12 horas.
 - O bloqueio de tentativas de login fica na memória da API e recomeça quando ela reinicia.
 - Ainda não há recuperação de senha por e-mail nem controle de estoque.
-- O pagamento é **manual** (combinado pelo WhatsApp): não há pagamento automático nem deploy nesta versão.
-- Próximos passos: publicação (deploy) da API e do site, backup do banco, política de privacidade, pagamento automático e upload de imagens em armazenamento externo.
+- O pagamento é **manual** (combinado pelo WhatsApp): não há pagamento automático nesta versão.
+- Próximos passos: pagamento automático e upload de imagens em armazenamento externo.
 
 ## Histórico
 

@@ -19,6 +19,7 @@ import LoginPage from './pages/public/LoginPage.jsx'
 import RegisterPage from './pages/public/RegisterPage.jsx'
 import AccessDeniedPage from './pages/public/AccessDeniedPage.jsx'
 import NotFoundPage from './pages/public/NotFoundPage.jsx'
+import PrivacyPage from './pages/public/PrivacyPage.jsx'
 import AdminDashboardPage from './pages/admin/AdminDashboardPage.jsx'
 import AdminProductsPage from './pages/admin/AdminProductsPage.jsx'
 import AdminProductFormPage from './pages/admin/AdminProductFormPage.jsx'
@@ -63,6 +64,7 @@ function App() {
             <Route path="/meus-pedidos/:id" element={<MyOrderDetailPage />} />
             <Route path="/alterar-senha" element={<ChangePasswordPage />} />
           </Route>
+          <Route path="/privacidade" element={<PrivacyPage />} />
           <Route path="/acesso-negado" element={<AccessDeniedPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

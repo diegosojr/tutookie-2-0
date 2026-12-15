@@ -1,8 +1,11 @@
 import { getDemoFlags } from './demoFlags.js'
 import { getToken, clearSession, UNAUTHORIZED_EVENT } from './session.js'
 
-// Endereço da API. Em desenvolvimento é o servidor local (porta 3000).
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
+// Endereço da API. Em desenvolvimento é o servidor local (porta 3000); na loja
+// publicada é o mesmo endereço do site.
+const API_URL =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? 'http://localhost:3000' : '')
 
 // Erro vindo da API: guarda o código HTTP e as mensagens por campo.
 export class ApiError extends Error {

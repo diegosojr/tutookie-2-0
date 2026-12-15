@@ -33,6 +33,7 @@ const TITLES = [
   { match: /^\/admin\/bairros\/novo$/, title: 'Novo bairro · Admin' },
   { match: /^\/admin\/bairros\/[^/]+\/editar$/, title: 'Editar bairro · Admin' },
   { match: /^\/admin\/loja$/, title: 'Dados da loja · Admin' }, 
+  { match: /^\/privacidade$/, title: 'Política de privacidade' },
   { match: /^\/acesso-negado$/, title: 'Acesso negado' },
   { match: /^\/admin$/, title: 'Dashboard · Admin' },
   { match: /^\/admin\/configuracoes$/, title: 'Imagens · Admin' },

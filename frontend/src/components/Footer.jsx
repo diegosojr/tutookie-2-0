@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { useStore } from '../hooks/useStore.js'
 import { WEEKDAYS, WEEK_ORDER } from '../utils/schedule.js'
 
@@ -63,6 +64,9 @@ function Footer() {
             >
               Instagram: @tutookie
             </a>
+          </p>
+          <p>
+            <Link to="/privacidade">Política de privacidade</Link>
           </p>
           <p>Tutookie Cookies · CNPJ 63.162.562/0001-51</p>
         </div>
