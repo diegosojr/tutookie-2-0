@@ -14,7 +14,6 @@ function StoreStatusBar() {
           <span className="store-status__dot" aria-hidden="true" />
           <strong>{status.title}</strong>
           {status.detail && ` · ${status.detail}`}
-          {!status.open && ' · você pode agendar seu pedido'}
         </>
       )}
     </p>

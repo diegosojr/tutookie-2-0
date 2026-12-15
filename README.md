@@ -282,7 +282,7 @@ as taxas de **todos** os pedidos filtrados. Pedidos cancelados não entram nos v
 | Pedido: troco | Opcional, só em dinheiro; não pode ser menor que o total |
 | Cupom: nome | Obrigatório, 3 a 20 letras sem acento, números, `-` ou `_`, **único** (409 se repetido) |
 | Cupom: desconto | Porcentagem até 100 ou valor em reais; não se aplica a frete grátis |
-| Loja: horários | 7 dias; o horário de fechar deve ser depois do de abrir (`00:00` = fim do dia) |
+| Loja: horários | 7 dias; fechar às `00:00` = meia-noite; fechar antes da hora de abrir = madrugada do dia seguinte (sexta das 14:00 às 02:00) |
 | Loja: retirada | Endereço obrigatório quando a retirada está ativa |
 
 Outras regras:

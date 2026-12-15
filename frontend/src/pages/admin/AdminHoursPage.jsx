@@ -3,7 +3,7 @@ import { useAsyncData } from '../../hooks/useAsyncData.js'
 import { useStore } from '../../hooks/useStore.js'
 import { getStore } from '../../services/orderService.js'
 import { updateStore } from '../../services/adminService.js'
-import { WEEKDAYS, WEEK_ORDER } from '../../utils/schedule.js'
+import { closesNextDay, WEEKDAYS, WEEK_ORDER } from '../../utils/schedule.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 
 function HoursForm({ initial }) {
@@ -65,6 +65,7 @@ function HoursForm({ initial }) {
         {WEEK_ORDER.map((weekday) => {
           const day = hours[weekday]
           const name = WEEKDAYS[weekday]
+          const nextDay = closesNextDay(day, weekday)
           return (
             <li key={weekday} className="hours-form__day">
               <div className="field field--check">
@@ -102,7 +103,13 @@ function HoursForm({ initial }) {
                     onChange={(event) =>
                       changeDay(weekday, { fecha: event.target.value })
                     }
+                    aria-describedby={nextDay ? `madrugada-${weekday}` : undefined}
                   />
+                  {nextDay && (
+                    <span id={`madrugada-${weekday}`} className="hours-form__next">
+                      fecha na madrugada de {nextDay}
+                    </span>
+                  )}
                 </div>
               ) : (
                 <span className="status-tag status-tag--no">Fechada</span>
@@ -120,8 +127,9 @@ function HoursForm({ initial }) {
         Copiar a segunda-feira para todos os dias
       </button>
       <p className="field__hint">
-        Para fechar no fim do dia, use 00:00. As entregas agendadas seguem estes
-        horários.
+        Para fechar à meia-noite, use 00:00. Para fechar de madrugada, coloque a
+        hora normalmente: sexta das 14:00 às 02:00 fecha às 2h de sábado. As
+        entregas agendadas seguem estes horários.
       </p>
 
       <div className="field field--check">

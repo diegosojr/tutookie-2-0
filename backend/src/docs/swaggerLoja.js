@@ -76,7 +76,11 @@ export default {
             properties: {
               aberto: { type: 'boolean', example: true },
               abre: { type: 'string', example: '08:00' },
-              fecha: { type: 'string', example: '22:00' },
+              fecha: {
+                type: 'string',
+                example: '22:00',
+                description: 'Antes de "abre" = fecha na madrugada do dia seguinte',
+              },
             },
           },
         },

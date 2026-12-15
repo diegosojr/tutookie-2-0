@@ -209,6 +209,7 @@
 
 .hours-form__times {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
@@ -221,6 +222,12 @@
   border-radius: var(--radius-sm);
   color: var(--color-text);
   font: inherit;
+}
+
+.hours-form__next {
+  flex-basis: 100%;
+  color: var(--color-orange-strong);
+  font-size: 0.875rem;
 }
 
 .hours-form__copy {

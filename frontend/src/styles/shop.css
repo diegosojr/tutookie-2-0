@@ -576,3 +576,49 @@
 .picker__option strong {
   white-space: nowrap;
 }
+
+
+/* ---------- Produtos no celular: dois por fileira ---------- */
+@media (max-width: 40rem) {
+  .grid--products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .grid--products .product-card__body {
+    padding: var(--space-3);
+  }
+
+  .grid--products .product-card__title {
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+
+  .grid--products .product-card__desc {
+    font-size: 0.8125rem;
+  }
+
+  .grid--products .product-card__price {
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+  }
+
+  .grid--products .product-card__add {
+    width: 100%;
+    padding-inline: var(--space-2);
+    text-align: center;
+  }
+
+  .grid--products .made-to-order {
+    margin: 0;
+    padding: 0.2rem 0.4rem;
+    font-size: 0.75rem;
+  }
+
+  .grid--products .badge {
+    top: var(--space-2);
+    left: var(--space-2);
+    padding: 0.1rem 0.5rem;
+    font-size: 0.6875rem;
+  }
+}

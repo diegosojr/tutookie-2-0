@@ -27,11 +27,44 @@ function toMinutes(time) {
   return hours * 60 + minutes
 }
 
-// Abertura e fechamento em minutos. Fechar às 00:00 = meia-noite (fim do dia).
-export function dayRange(day) {
+const pad = (value) => String(value).padStart(2, '0')
+const toTime = (minutes) =>
+  `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`
+
+// Abertura e fechamento em minutos. Fechar às 00:00 = meia-noite. Fechar antes
+// da hora de abrir = na madrugada seguinte: sexta das 14:00 às 02:00 termina no
+// sábado, e o fechamento passa de 24 horas.
+function dayRange(day) {
   if (!day?.aberto) return null
-  return { open: toMinutes(day.abre), close: toMinutes(day.fecha) || DAY_MINUTES }
+  const open = toMinutes(day.abre)
+  const close = toMinutes(day.fecha) || DAY_MINUTES
+  return { open, close: close <= open ? close + DAY_MINUTES : close }
 }
+
+// Períodos de funcionamento dentro de uma data, contando a madrugada que sobrou
+// do dia anterior. Sábado pode ter 00:00–02:00 (da sexta) e 14:00–22:00.
+function periodsOf(hours, weekday) {
+  const before = dayRange(hours[(weekday + 6) % 7])
+  const own = dayRange(hours[weekday])
+  const periods = []
+  if (before?.close > DAY_MINUTES) {
+    periods.push({ open: 0, close: before.close - DAY_MINUTES })
+  }
+  if (own) {
+    const close = Math.min(own.close, DAY_MINUTES)
+    const last = periods[0]
+    // A madrugada emendou com a abertura do dia: vira um período só
+    if (last && last.close >= own.open) last.close = Math.max(last.close, close)
+    else periods.push({ open: own.open, close })
+  }
+  return periods
+}
+
+// "das 00:00 às 02:00 e das 14:00 às 22:00"
+const describePeriods = (periods) =>
+  periods
+    .map(({ open, close }) => `das ${toTime(open)} às ${toTime(close)}`)
+    .join(' e ')
 
 // Dia da semana, minutos e data (AAAA-MM-DD) no horário da loja
 export function toLocal(date = new Date()) {
@@ -46,8 +79,9 @@ export function toLocal(date = new Date()) {
 export function isStoreOpen(store, date = new Date()) {
   if (store.fechadaTemporariamente) return false
   const { weekday, minutes } = toLocal(date)
-  const range = dayRange(store.horarios[weekday])
-  return Boolean(range) && minutes >= range.open && minutes < range.close
+  return periodsOf(store.horarios, weekday).some(
+    ({ open, close }) => minutes >= open && minutes < close,
+  )
 }
 
 // Confere os 7 dias enviados pelo painel. Devolve { horarios } ou { error }.
@@ -65,10 +99,10 @@ export function parseHours(value) {
     if (!TIME_PATTERN.test(abre) || !TIME_PATTERN.test(fecha)) {
       return { error: `Informe os horários de abrir e fechar: ${WEEKDAYS[index]}.` }
     }
-    const range = dayRange({ aberto: true, abre, fecha })
-    if (aberto && range.open >= range.close) {
+    // 00:00 às 00:00 é o dia inteiro; nos outros casos, iguais é engano
+    if (aberto && abre === fecha && abre !== '00:00') {
       return {
-        error: `O horário de fechar deve ser depois do de abrir: ${WEEKDAYS[index]}.`,
+        error: `Os horários de abrir e fechar não podem ser iguais: ${WEEKDAYS[index]}.`,
       }
     }
     horarios.push({ aberto, abre, fecha })
@@ -99,9 +133,8 @@ export function parseSchedule(dateText, timeText, horarios) {
   }
 
   const weekday = new Date(`${dateText}T00:00:00Z`).getUTCDay()
-  const day = horarios[weekday]
-  const range = dayRange(day)
-  if (!range) {
+  const periods = periodsOf(horarios, weekday)
+  if (periods.length === 0) {
     return {
       field: 'dataAgendamento',
       error: `A loja não abre nesse dia (${WEEKDAYS[weekday]}). Escolha outra data.`,
@@ -109,14 +142,11 @@ export function parseSchedule(dateText, timeText, horarios) {
   }
 
   const minutes = toMinutes(timeText)
-  if (
-    minutes < range.open ||
-    minutes > range.close ||
-    minutes % SLOT_MINUTES !== 0
-  ) {
+  const inside = periods.some(({ open, close }) => minutes >= open && minutes <= close)
+  if (!inside || minutes % SLOT_MINUTES !== 0) {
     return {
       field: 'horaAgendamento',
-      error: `Nesse dia as entregas são das ${day.abre} às ${day.fecha}, de 30 em 30 minutos.`,
+      error: `Nesse dia as entregas são ${describePeriods(periods)}, de 30 em 30 minutos.`,
     }
   }
 
