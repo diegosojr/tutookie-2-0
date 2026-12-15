@@ -1,6 +1,8 @@
 import { Routes, Route } from 'react-router'
 import { useRouteTitle } from './hooks/useRouteTitle.js'
 import { useFavicon } from './hooks/useFavicon.js'
+import { useAuth } from './hooks/useAuth.js'
+import OrderAlerts from './components/OrderAlerts.jsx'
 import PublicLayout from './layouts/PublicLayout.jsx'
 import AdminLayout from './layouts/AdminLayout.jsx'
 import ProtectedRoute from './routes/ProtectedRoute.jsx'
@@ -30,76 +32,101 @@ import AdminCouponsPage from './pages/admin/AdminCouponsPage.jsx'
 import AdminCouponFormPage from './pages/admin/AdminCouponFormPage.jsx'
 import AdminHoursPage from './pages/admin/AdminHoursPage.jsx'
 import AdminStorePage from './pages/admin/AdminStorePage.jsx'
+import AdminPrinterPage from './pages/admin/AdminPrinterPage.jsx'
+import ChangePasswordPage from './pages/public/ChangePasswordPage.jsx'
 import AdminSettingsPage from './pages/admin/AdminSettingsPage.jsx'
 
 function App() {
   useRouteTitle()
   useFavicon()
+  const { isAdmin } = useAuth()
 
   return (
-    <Routes>
-      {/* Rotas públicas: compartilham cabeçalho e rodapé da loja */}
-      <Route element={<PublicLayout />}>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/produtos" element={<CatalogPage />} />
-        <Route path="/produto/:id" element={<ProductDetailPage />} />
-        <Route path="/promocoes" element={<PromotionsPage />} />
-        <Route path="/carrinho" element={<CartPage />} />
-        <Route path="/finalizar-compra" element={<CheckoutPage />} />
-        <Route path="/pedido-realizado" element={<OrderPlacedPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/cadastro" element={<RegisterPage />} />
-        {/* Precisa estar logado (qualquer perfil) */}
-        <Route element={<ProtectedRoute />}>
-          <Route path="/meus-pedidos" element={<MyOrdersPage />} />
-          <Route path="/meus-pedidos/:id" element={<MyOrderDetailPage />} />
+    <>
+      {/* Aviso de pedido novo: toca em qualquer tela, até na loja */}
+      {isAdmin && <OrderAlerts />}
+      <Routes>
+        {/* Rotas públicas: compartilham cabeçalho e rodapé da loja */}
+        <Route element={<PublicLayout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/produtos" element={<CatalogPage />} />
+          <Route path="/produto/:id" element={<ProductDetailPage />} />
+          <Route path="/promocoes" element={<PromotionsPage />} />
+          <Route path="/carrinho" element={<CartPage />} />
+          <Route path="/finalizar-compra" element={<CheckoutPage />} />
+          <Route path="/pedido-realizado" element={<OrderPlacedPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/cadastro" element={<RegisterPage />} />
+          {/* Precisa estar logado (qualquer perfil) */}
+          <Route element={<ProtectedRoute />}>
+            <Route path="/meus-pedidos" element={<MyOrdersPage />} />
+            <Route path="/meus-pedidos/:id" element={<MyOrderDetailPage />} />
+            <Route path="/alterar-senha" element={<ChangePasswordPage />} />
+          </Route>
+          <Route path="/acesso-negado" element={<AccessDeniedPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
-        <Route path="/acesso-negado" element={<AccessDeniedPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
 
-      {/* Rotas administrativas: só para o perfil "admin" */}
-      <Route element={<ProtectedRoute requiredRole="admin" />}>
-        <Route element={<AdminLayout />}>
-          <Route path="/admin" element={<AdminDashboardPage />} />
-          <Route path="/admin/produtos" element={<AdminProductsPage />} />
-          <Route path="/admin/produtos/novo" element={<AdminProductFormPage />} />
-          <Route
-            path="/admin/produtos/:id/editar"
-            element={<AdminProductFormPage />}
-          />
-          <Route path="/admin/categorias" element={<AdminCategoriesPage />} />
-          <Route
-            path="/admin/categorias/nova"
-            element={<AdminCategoryFormPage />}
-          />
-          <Route
-            path="/admin/categorias/:id/editar"
-            element={<AdminCategoryFormPage />}
-          />
-          <Route path="/admin/pedidos" element={<AdminOrdersPage />} />
-          <Route path="/admin/pedidos/:id" element={<AdminOrderDetailPage />} />
-          <Route path="/admin/bairros" element={<AdminNeighborhoodsPage />} />
-          <Route
-            path="/admin/bairros/novo"
-            element={<AdminNeighborhoodFormPage />}
-          />
-          <Route
-            path="/admin/bairros/:id/editar"
-            element={<AdminNeighborhoodFormPage />}
-          />
-          <Route path="/admin/cupons" element={<AdminCouponsPage />} />
-          <Route path="/admin/cupons/novo" element={<AdminCouponFormPage />} />
-          <Route
-            path="/admin/cupons/:id/editar"
-            element={<AdminCouponFormPage />}
-          />
-          <Route path="/admin/horarios" element={<AdminHoursPage />} />
-          <Route path="/admin/loja" element={<AdminStorePage />} />
-          <Route path="/admin/configuracoes" element={<AdminSettingsPage />} />
+        {/* Rotas administrativas: só para o perfil "admin" */}
+        <Route element={<ProtectedRoute requiredRole="admin" />}>
+          <Route element={<AdminLayout />}>
+            <Route path="/admin" element={<AdminDashboardPage />} />
+            <Route
+              path="/admin/produtos"
+              element={<AdminProductsPage key="produtos" />}
+            />
+            <Route
+              path="/admin/combos"
+              element={<AdminProductsPage key="combos" combo />}
+            />
+            <Route
+              path="/admin/combos/novo"
+              element={<AdminProductFormPage key="combo-novo" combo />}
+            />
+            <Route
+              path="/admin/combos/:id/editar"
+              element={<AdminProductFormPage key="combo-editar" combo />}
+            />
+            <Route path="/admin/produtos/novo" element={<AdminProductFormPage />} />
+            <Route
+              path="/admin/produtos/:id/editar"
+              element={<AdminProductFormPage />}
+            />
+            <Route path="/admin/categorias" element={<AdminCategoriesPage />} />
+            <Route
+              path="/admin/categorias/nova"
+              element={<AdminCategoryFormPage />}
+            />
+            <Route
+              path="/admin/categorias/:id/editar"
+              element={<AdminCategoryFormPage />}
+            />
+            <Route path="/admin/pedidos" element={<AdminOrdersPage />} />
+            <Route path="/admin/pedidos/:id" element={<AdminOrderDetailPage />} />
+            <Route path="/admin/bairros" element={<AdminNeighborhoodsPage />} />
+            <Route
+              path="/admin/bairros/novo"
+              element={<AdminNeighborhoodFormPage />}
+            />
+            <Route
+              path="/admin/bairros/:id/editar"
+              element={<AdminNeighborhoodFormPage />}
+            />
+            <Route path="/admin/cupons" element={<AdminCouponsPage />} />
+            <Route path="/admin/cupons/novo" element={<AdminCouponFormPage />} />
+            <Route
+              path="/admin/cupons/:id/editar"
+              element={<AdminCouponFormPage />}
+            />
+            <Route path="/admin/horarios" element={<AdminHoursPage />} />
+            <Route path="/admin/loja" element={<AdminStorePage />} />
+            <Route path="/admin/impressora" element={<AdminPrinterPage />} />
+            <Route path="/admin/senha" element={<ChangePasswordPage />} />
+            <Route path="/admin/configuracoes" element={<AdminSettingsPage />} />
+          </Route>
         </Route>
-      </Route>
-    </Routes>
+      </Routes>
+    </>
   )
 }
 

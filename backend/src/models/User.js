@@ -25,6 +25,8 @@ const userSchema = new mongoose.Schema(
       enum: { values: ['admin', 'cliente'], message: 'Perfil inválido.' },
       default: 'cliente',
     },
+    // Aumenta quando a senha muda: os logins antigos deixam de valer
+    versaoSessao: { type: Number, default: 0 },
   },
   { timestamps: true },
 )

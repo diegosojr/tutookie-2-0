@@ -1,4 +1,5 @@
 import { formatPrice } from '../utils/format.js'
+import { isPickup } from '../utils/orders.js'
 
 // Subtotal, desconto, entrega e total de um pedido já feito.
 function OrderTotals({ order }) {
@@ -17,9 +18,15 @@ function OrderTotals({ order }) {
         </p>
       )}
       <p className="summary__row">
-        <span>Entrega ({order.endereco.bairro})</span>
         <span>
-          {freeShipping
+          {isPickup(order)
+            ? 'Retirada no local'
+            : `Entrega (${order.endereco.bairro})`}
+        </span>
+        <span>
+          {isPickup(order)
+            ? 'Sem taxa'
+            : freeShipping
             ? `Grátis (cupom ${order.cupom.codigo})`
             : formatPrice(order.taxaEntrega)}
         </span>

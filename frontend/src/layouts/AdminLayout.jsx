@@ -34,6 +34,9 @@ function AdminLayout() {
                 <NavLink to="/admin/produtos">Produtos</NavLink>
               </li>
               <li>
+                <NavLink to="/admin/combos">Combos</NavLink>
+              </li>
+              <li>
                 <NavLink to="/admin/categorias">Categorias</NavLink>
               </li>
               <li>
@@ -47,6 +50,12 @@ function AdminLayout() {
               </li>
               <li>
                 <NavLink to="/admin/loja">Dados da loja</NavLink>
+              </li>
+              <li>
+                <NavLink to="/admin/impressora">Impressora</NavLink>
+              </li>
+              <li>
+                <NavLink to="/admin/senha">Senha</NavLink>
               </li>
               <li>
                 <NavLink to="/admin/configuracoes">Imagens</NavLink>
@@ -71,6 +80,12 @@ function AdminLayout() {
       </header>
 
       <main id="conteudo-admin" className="container admin__main" tabIndex={-1}>
+        {user.trocarSenha && (
+          <p className="form-alert" role="alert">
+            Você está usando a senha de teste, que é pública.{' '}
+            <Link to="/admin/senha">Troque a senha agora</Link>.
+          </p>
+        )}
         <Outlet />
       </main>
     </div>

@@ -241,3 +241,135 @@
   border-radius: var(--radius-sm);
   object-fit: contain;
 }
+
+/* ---------- Aviso de pedido novo ---------- */
+.order-alerts {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 60;
+  display: grid;
+  gap: var(--space-3);
+  width: min(24rem, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100vh - 2 * var(--space-4));
+  padding: var(--space-4);
+  overflow-y: auto;
+  background: var(--color-white);
+  border: 2px solid var(--color-orange);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+@media (max-width: 47.99rem) {
+  .order-alerts {
+    bottom: calc(var(--tabbar-height) + var(--space-3));
+    max-height: calc(100vh - var(--tabbar-height) - 2 * var(--space-4));
+  }
+}
+
+.order-alerts .form-alert {
+  margin: 0;
+}
+
+.order-alerts__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.order-alerts__top h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.order-alerts__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alert-order {
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-size: 0.9375rem;
+}
+
+.alert-order p {
+  margin: 0;
+}
+
+.alert-order ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.alert-order__title {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--color-chocolate);
+  font-size: 1.0625rem;
+}
+
+.alert-order__warning {
+  color: var(--color-orange-strong);
+  font-weight: 700;
+}
+
+.alert-order__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+/* ---------- Impressora ---------- */
+.printer-page {
+  display: grid;
+  gap: var(--space-8);
+}
+
+@media (min-width: 60rem) {
+  .printer-page {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+}
+
+.printer-page__preview h2 {
+  font-size: 1.125rem;
+}
+
+.printer-page__preview iframe {
+  max-width: 100%;
+  height: 40rem;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+}
+
+.detail-card ol {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+/* ---------- Produtos do combo ---------- */
+.combo-products {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.combo-products p {
+  margin: 0;
+}
+
+.combo-products .btn {
+  justify-self: start;
+}

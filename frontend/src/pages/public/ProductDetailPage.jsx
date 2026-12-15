@@ -8,6 +8,7 @@ import {
 } from '../../services/productService.js'
 import { formatPrice } from '../../utils/format.js'
 import { hasActivePromotion, getDiscountPercent } from '../../utils/product.js'
+import ComboBuilder from '../../components/ComboBuilder.jsx'
 import StatusMessage from '../../components/StatusMessage.jsx'
 import { formatLead } from '../../utils/schedule.js'
 
@@ -65,8 +66,8 @@ function ProductDetailPage() {
     'Sem categoria'
   const onSale = hasActivePromotion(item)
 
-  function handleAdd() {
-    addItem(item)
+  function handleAdd(chosenProduct = item, choices = []) {
+    addItem(chosenProduct, 1, choices)
     setAdded(true)
   }
 
@@ -128,9 +129,13 @@ function ProductDetailPage() {
           </p>
         )}
 
+        {item.disponivel && item.combo && (
+          <ComboBuilder key={item.id} product={item} onAdd={handleAdd} />
+        )}
+
         <div className="product-detail__actions">
-          {item.disponivel && (
-            <button type="button" className="btn" onClick={handleAdd}>
+          {item.disponivel && !item.combo && (
+            <button type="button" className="btn" onClick={() => handleAdd()}>
               Adicionar ao carrinho
             </button>
           )}

@@ -1,10 +1,12 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAsyncData } from '../../hooks/useAsyncData.js'
 import { listOrders, downloadOrders } from '../../services/adminService.js'
 import { formatPrice } from '../../utils/format.js'
+import { onOrdersChanged } from '../../utils/ordersEvents.js'
 import {
   STATUS_OPTIONS,
+  isPickup,
   statusLabel,
   statusTagClass,
   formatDateTime,
@@ -22,6 +24,7 @@ const EMPTY_FILTERS = {
   q: '',
   status: '',
   pagamento: '',
+  tipoEntrega: '',
   bairro: '',
   periodo: 'pedido',
   de: '',
@@ -102,6 +105,10 @@ function AdminOrdersPage() {
     [filters, page],
   )
   const orders = useAsyncData(fetchOrders)
+
+  // Entrou pedido novo ou alguém respondeu um: atualiza a lista
+  const { reload } = orders
+  useEffect(() => onOrdersChanged(reload), [reload])
 
   function apply(next) {
     setDraft(next)
@@ -221,13 +228,18 @@ function AdminOrdersPage() {
                     </th>
                     <td>{formatDateTime(order.criadoEm)}</td>
                     <td>{order.cliente.nome}</td>
-                    <td>{order.endereco.bairro}</td>
+                    <td>{isPickup(order) ? 'Retirada' : order.endereco.bairro}</td>
                     <td>
                       {order.agendamento
                         ? formatSchedule(order.agendamento)
                         : 'O quanto antes'}
                     </td>
-                    <td>{paymentLabel(order.pagamento)}</td>
+                    <td>
+                      {paymentLabel(order.pagamento)}
+                      {order.pago && (
+                        <span className="admin-table__note">Pago</span>
+                      )}
+                    </td>
                     <td>
                       {formatPrice(order.total)}
                       {order.cupom && (
@@ -238,7 +250,7 @@ function AdminOrdersPage() {
                     </td>
                     <td>
                       <span className={`status-tag ${statusTagClass(order.status)}`}>
-                        {statusLabel(order.status)}
+                        {statusLabel(order.status, order.tipoEntrega)}
                       </span>
                     </td>
                     <td>
@@ -373,6 +385,20 @@ function AdminOrdersPage() {
                 {paymentLabel(payment)}
               </option>
             ))}
+          </select>
+        </div>
+
+        <div className="field">
+          <label htmlFor="filtro-tipoEntrega">Entrega ou retirada</label>
+          <select
+            id="filtro-tipoEntrega"
+            name="tipoEntrega"
+            value={draft.tipoEntrega}
+            onChange={handleChange}
+          >
+            <option value="">Todos</option>
+            <option value="entrega">Entrega</option>
+            <option value="retirada">Retirada no local</option>
           </select>
         </div>
 

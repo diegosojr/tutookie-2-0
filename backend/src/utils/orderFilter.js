@@ -1,4 +1,4 @@
-import { PAYMENTS, STATUSES } from '../models/Order.js'
+import { DELIVERY_TYPES, PAYMENTS, STATUSES } from '../models/Order.js'
 import { httpError } from './httpError.js'
 import { escapeRegex, normalizeText } from './text.js'
 import { endOfDay, isValidDate, startOfDay } from './schedule.js'
@@ -17,7 +17,7 @@ const accentRegex = (text) =>
 
 const asText = (value) => (typeof value === 'string' ? value.trim() : '')
 
-// Filtros do painel: ?q=&status=&pagamento=&bairro=&periodo=&de=&ate=
+// Filtros do painel: ?q=&status=&pagamento=&tipoEntrega=&bairro=&periodo=&de=&ate=
 // periodo "pedido" = data da compra; "entrega" = data agendada da entrega.
 export function buildOrderFilter(query) {
   const filter = {}
@@ -34,6 +34,15 @@ export function buildOrderFilter(query) {
       throw httpError(400, 'Forma de pagamento inválida.')
     }
     filter.pagamento = payment
+  }
+
+  const type = asText(query.tipoEntrega)
+  if (type) {
+    if (!DELIVERY_TYPES.includes(type)) {
+      throw httpError(400, 'Tipo de entrega inválido.')
+    }
+    // Os pedidos antigos não têm este campo: todos eram de entrega
+    filter.tipoEntrega = type === 'entrega' ? { $ne: 'retirada' } : type
   }
 
   const bairro = asText(query.bairro)

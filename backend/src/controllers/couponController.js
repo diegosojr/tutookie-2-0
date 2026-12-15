@@ -155,7 +155,7 @@ export async function checkCoupon(req, res) {
   if (cart.error) throw httpError(400, cart.error, { itens: cart.error })
 
   const coupon = await Coupon.findOne({ codigo })
-  const result = evaluateCoupon(coupon, cart)
+  const result = evaluateCoupon(coupon, cart, req.body?.tipoEntrega)
   if (result.error) throw httpError(400, result.error, { cupom: result.error })
 
   res.json({ codigo, tipo: coupon.tipo, valor: coupon.valor, ...result })

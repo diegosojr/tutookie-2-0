@@ -7,7 +7,7 @@ import { parseHours } from '../utils/schedule.js'
 const IMAGE_PATTERN = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/
 const MAX_IMAGE_LENGTH = 3000000
 
-// GET /api/loja (público): WhatsApp, chave Pix e horário de funcionamento
+// GET /api/loja (público): WhatsApp, Pix, horário e retirada
 export async function getStore(req, res) {
   const store = (await Store.findById('loja')) ?? new Store()
   res.json(toStore(store))
@@ -17,6 +17,7 @@ export async function getStore(req, res) {
 export async function updateStore(req, res) {
   const { whatsapp, pixChave, pixNome, horarios, fechadaTemporariamente } =
     req.body ?? {}
+  const { retiradaAtiva, retiradaEndereco, retiradaReferencia } = req.body ?? {}
   const errors = {}
   const changes = {}
 
@@ -50,6 +51,31 @@ export async function updateStore(req, res) {
 
   if (fechadaTemporariamente !== undefined) {
     changes.fechadaTemporariamente = Boolean(fechadaTemporariamente)
+  }
+
+  if (retiradaEndereco !== undefined) {
+    const address = String(retiradaEndereco).trim()
+    if (address.length > 200)
+      errors.retiradaEndereco = 'O endereço deve ter no máximo 200 caracteres.'
+    else changes.retiradaEndereco = address
+  }
+
+  if (retiradaReferencia !== undefined) {
+    const reference = String(retiradaReferencia).trim()
+    if (reference.length > 120)
+      errors.retiradaReferencia = 'A referência deve ter no máximo 120 caracteres.'
+    else changes.retiradaReferencia = reference
+  }
+
+  if (retiradaAtiva !== undefined) changes.retiradaAtiva = Boolean(retiradaAtiva)
+
+  // Com a retirada ativa, o cliente precisa saber onde buscar
+  if (retiradaAtiva !== undefined || retiradaEndereco !== undefined) {
+    const current = (await Store.findById('loja')) ?? new Store()
+    const active = changes.retiradaAtiva ?? current.retiradaAtiva
+    const address = changes.retiradaEndereco ?? current.retiradaEndereco
+    if (active && address.length < 5 && !errors.retiradaEndereco)
+      errors.retiradaEndereco = 'Informe o endereço onde o cliente vai retirar.'
   }
 
   if (Object.keys(errors).length > 0) {

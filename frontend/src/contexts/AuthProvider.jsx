@@ -26,6 +26,10 @@ export function AuthProvider({ children }) {
     return newUser
   }, [])
 
+  const changePassword = useCallback(async (senhaAtual, novaSenha) => {
+    setUser(await authService.changePassword(senhaAtual, novaSenha))
+  }, [])
+
   const logout = useCallback(() => {
     authService.logout()
     setUser(null)
@@ -38,9 +42,10 @@ export function AuthProvider({ children }) {
       isAdmin: user?.perfil === 'admin',
       login,
       register,
+      changePassword,
       logout,
     }),
-    [user, login, register, logout],
+    [user, login, register, changePassword, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

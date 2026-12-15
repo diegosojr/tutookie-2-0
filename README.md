@@ -43,12 +43,12 @@ Cupom (vale para o site todo, para categorias ou para produtos escolhidos)
 | Entidade | Campos |
 |---|---|
 | **Categoria** | `nome` (único), `descricao` |
-| **Produto** | `nome` (único), `descricao`, `preco`, `precoPromocional`, `imagem`, `categoria` (referência), `etiqueta`, `disponivel`, `porEncomenda`, `antecedenciaHoras` |
+| **Produto** | `nome` (único), `descricao`, `preco`, `precoPromocional`, `imagem`, `categoria` (referência), `etiqueta`, `disponivel`, `porEncomenda`, `antecedenciaHoras`, `combo` (só nos combos: `quantidade`, `maxPorSabor` e `produtos`) |
 | **Usuário** | `nome`, `email` (único), `senha` (guardada com hash), `perfil` |
-| **Pedido** | `numero` (sequencial), `usuario`, `cliente`, `endereco`, `itens`, `subtotal`, `cupom`, `desconto`, `taxaEntrega`, `total`, `pagamento`, `status`, `agendamento`, `observacao` |
+| **Pedido** | `numero` (sequencial), `usuario`, `cliente`, `tipoEntrega`, `endereco` (com `referencia`), `itens` (com `escolhas` nos combos), `subtotal`, `cupom`, `desconto`, `taxaEntrega`, `total`, `pagamento`, `trocoPara`, `pago`, `status`, `agendamento`, `observacao` |
 | **Cupom** | `codigo` (único), `tipo`, `valor`, `escopo`, `categorias`, `produtos`, `pedidoMinimo`, `validoAte`, `limiteUsos`, `usos`, `ativo` |
 | **Bairro** | `nome` (único), `taxa`, `ativo` |
-| **Loja** | `whatsapp`, `pixChave`, `pixNome`, `horarios` (7 dias), `fechadaTemporariamente` |
+| **Loja** | `whatsapp`, `pixChave`, `pixNome`, `horarios` (7 dias), `fechadaTemporariamente`, `retiradaAtiva`, `retiradaEndereco`, `retiradaReferencia` |
 | **Imagens da loja** | `logo`, `banner`, `favicon` |
 
 ## Requisitos da entrega e onde estão
@@ -96,6 +96,7 @@ tutookie-2-0/
 │   │   ├── App.jsx e main.jsx
 │   ├── .env.example
 │   └── package.json
+├── ferramentas/            script do atalho "Painel Tutookie" (impressão direta)
 └── README.md
 ```
 
@@ -135,6 +136,7 @@ Mac/Linux: `cp .env.example .env`) e preencha:
 | `MONGODB_URI` | *Connection string* do MongoDB |
 | `JWT_SECRET` | Sequência longa e aleatória usada para assinar os tokens |
 | `JWT_EXPIRES_IN` | Validade do token (padrão `7d`) |
+| `TRUST_PROXY` | Opcional, só na hospedagem: quantos proxies ficam na frente da API (ex.: `1`) |
 
 Popule o banco e inicie a API:
 
@@ -163,6 +165,9 @@ Outros comandos do frontend: `npm run lint` e `npm run build`.
 | Administrador | `admin@tutookie.test` | `admin123` |
 | Cliente | `cliente@tutookie.test` | `cliente123` |
 
+Essas senhas são públicas: **troque a do administrador** em **Senha**, no painel, antes de
+usar a loja de verdade. O painel mostra um aviso enquanto ela não for trocada.
+
 Novos clientes também podem se cadastrar em `/cadastro` (todo cadastro vira perfil
 `cliente`).
 
@@ -177,6 +182,7 @@ Base: `http://localhost:3000/api`. Documentação interativa: `http://localhost:
 | `POST /auth/register` | Público | Cadastra um cliente |
 | `POST /auth/login` | Público | Login; devolve token JWT |
 | `GET /auth/me` | Logado | Dados do usuário logado |
+| `PUT /auth/senha` | Logado | Troca a senha e encerra os logins nos outros aparelhos |
 | `GET /categorias` | Público | Lista categorias (com total de produtos) |
 | `GET /categorias/:id` | Público | Detalha uma categoria |
 | `POST /categorias` | Admin | Cria categoria |
@@ -194,10 +200,13 @@ Base: `http://localhost:3000/api`. Documentação interativa: `http://localhost:
 | `GET /pedidos/:id` | Dono ou admin | Detalha um pedido |
 | `GET /pedidos` | Admin | Lista pedidos com filtros, totais e paginação |
 | `GET /pedidos/exportar` | Admin | Baixa os pedidos filtrados em planilha CSV |
-| `PATCH /pedidos/:id/status` | Admin | Muda o status do pedido |
+| `GET /pedidos/alertas` | Admin | Pedidos novos e fila de impressão |
+| `PATCH /pedidos/:id/status` | Admin | Muda o status do pedido (sair de `novo` é aceitar ou recusar) |
+| `PATCH /pedidos/:id/pagamento` | Admin | Marca o pedido como pago ou a pagar |
+| `POST /pedidos/:id/imprimir` | Admin | Retira o pedido da fila de impressão para imprimir |
 | `POST /cupons/validar` | Público | Confere um cupom e calcula o desconto |
 | `GET`, `POST`, `PUT` e `DELETE /cupons` | Admin | Gerencia os cupons |
-| `GET /loja` | Público | WhatsApp, chave Pix e horário de funcionamento |
+| `GET /loja` | Público | WhatsApp, chave Pix, retirada e horário de funcionamento |
 | `PUT /loja` | Admin | Altera os dados e o horário da loja |
 | `GET /loja/imagens` | Público | Logomarca, banner e ícone da aba |
 | `PUT /loja/imagens` | Admin | Altera as imagens da loja |
@@ -213,7 +222,8 @@ Base: `http://localhost:3000/api`. Documentação interativa: `http://localhost:
 
 `200` OK · `201` criado · `204` excluído · `400` dados inválidos · `401` sem login ou
 token inválido · `403` sem permissão · `404` não encontrado · `409` conflito
-(nome ou e-mail repetido; categoria com produtos) · `413` requisição grande demais.
+(nome ou e-mail repetido; categoria com produtos; pedido já respondido em outro aparelho) ·
+`413` requisição grande demais · `429` muitas tentativas de login.
 
 Os erros seguem o formato `{ "message": "...", "errors": { "campo": "mensagem" } }`.
 
@@ -226,6 +236,7 @@ Os erros seguem o formato `{ "message": "...", "errors": { "campo": "mensagem" }
 | `promo=1` | Somente produtos em promoção |
 | `disponivel` | `sim` ou `nao` |
 | `destaque=1` | Somente destaques (disponíveis com etiqueta) |
+| `tipo` | `combo` ou `simples` |
 | `pagina` | Página (padrão `1`) |
 | `limite` | Itens por página (padrão `8`, máximo `50`) |
 | `resumo=1` | Não envia as imagens (resposta mais leve) |
@@ -240,6 +251,7 @@ Exemplo: `GET /api/produtos?q=torta&pagina=1&limite=8`. A resposta traz
 | `q` | Nome do cliente, telefone ou número do pedido |
 | `status` | `novo`, `confirmado`, `em_preparo`, `saiu_para_entrega`, `entregue` ou `cancelado` |
 | `pagamento` | `pix`, `cartao` ou `dinheiro` |
+| `tipoEntrega` | `entrega` ou `retirada` |
 | `bairro` | Nome do bairro |
 | `periodo` | `pedido` (data da compra, padrão) ou `entrega` (data agendada) |
 | `de` e `ate` | Datas no formato `AAAA-MM-DD` |
@@ -259,13 +271,17 @@ as taxas de **todos** os pedidos filtrados. Pedidos cancelados não entram nos v
 | Produto: etiqueta | `Novidade`, `Mais pedido`, `Destaque` ou vazio |
 | Produto: imagem | Opcional; JPG, PNG ou WebP (ou link http/https) |
 | Produto: antecedência | De 1 a 720 horas; obrigatória se for sob encomenda |
+| Combo | De 2 a 100 itens; limite por sabor opcional; só aceita produtos comuns, em número suficiente para o limite |
 | Categoria: nome | Obrigatório, 2 a 60 caracteres, **único** (409 se repetido) |
 | Usuário: nome | Obrigatório, mínimo de 2 caracteres |
 | Usuário: e-mail | Obrigatório, formato válido, **único** (409 se repetido) |
-| Usuário: senha | Obrigatória, 6 a 72 caracteres |
+| Usuário: senha | Obrigatória, 6 a 72 caracteres no cadastro; mínimo de 8 ao trocar |
+| Pedido: entrega | Rua, número, bairro e **ponto de referência** obrigatórios (não se aplicam à retirada) |
+| Pedido: troco | Opcional, só em dinheiro; não pode ser menor que o total |
 | Cupom: nome | Obrigatório, 3 a 20 letras sem acento, números, `-` ou `_`, **único** (409 se repetido) |
 | Cupom: desconto | Porcentagem até 100 ou valor em reais; não se aplica a frete grátis |
-| Loja: horários | 7 dias; o horário de fechar deve ser depois do de abrir (`00:00` = meia-noite) |
+| Loja: horários | 7 dias; o horário de fechar deve ser depois do de abrir (`00:00` = fim do dia) |
+| Loja: retirada | Endereço obrigatório quando a retirada está ativa |
 
 Outras regras:
 - **Não é possível excluir uma categoria que possui produtos** (409).
@@ -279,6 +295,8 @@ Outras regras:
 - Autorização por perfil no **servidor** (middlewares `authenticate` e `authorize`).
 - Variáveis sensíveis em `.env`, **fora do repositório** (apenas `.env.example`).
 - CORS restrito ao endereço do frontend (`CLIENT_URL`).
+- **Bloqueio de tentativas de login:** 5 senhas erradas para a mesma conta bloqueiam novas tentativas por 15 minutos.
+- Trocar a senha **encerra os logins** abertos nos outros aparelhos.
 
 ## Frontend
 
@@ -294,17 +312,20 @@ Outras regras:
 | `/meus-pedidos` e `/meus-pedidos/:id` | Histórico e detalhes dos pedidos do cliente | Logado |
 | `/login` | Login | Pública |
 | `/cadastro` | Criar conta | Pública |
+| `/alterar-senha` e `/admin/senha` | Troca de senha | Logado |
 | `/acesso-negado` | Aviso de acesso negado | Pública |
 | `/admin` | Dashboard (indicadores vindos do banco) | Admin |
 | `/admin/produtos` | Lista de produtos (filtros e paginação) | Admin |
 | `/admin/produtos/novo` e `/admin/produtos/:id/editar` | Formulário de produto | Admin |
+| `/admin/combos`, `/admin/combos/novo` e `/admin/combos/:id/editar` | Combos | Admin |
 | `/admin/categorias` | Lista de categorias | Admin |
 | `/admin/categorias/nova` e `/admin/categorias/:id/editar` | Formulário de categoria | Admin |
 | `/admin/pedidos` e `/admin/pedidos/:id` | Histórico, filtros, totais, planilha e status | Admin |
 | `/admin/cupons`, `/admin/cupons/novo` e `/admin/cupons/:id/editar` | Cupons de desconto | Admin |
 | `/admin/bairros`, `/admin/bairros/novo` e `/admin/bairros/:id/editar` | Bairros e taxas de entrega | Admin |
 | `/admin/horarios` | Horário de funcionamento | Admin |
-| `/admin/loja` | WhatsApp e chave Pix | Admin |
+| `/admin/loja` | WhatsApp, chave Pix e retirada no local | Admin |
+| `/admin/impressora` | Impressão automática e som dos pedidos | Admin |
 | `/admin/configuracoes` | Logomarca, banner e ícone da aba | Admin |
 | `*` | Página 404 | Pública |
 
@@ -319,11 +340,37 @@ Outras regras:
 
 Além dos requisitos da entrega, a loja já funciona como e-commerce simples:
 
-- **Carrinho** (`/carrinho`) e **finalização** (`/finalizar-compra`): nome, telefone, endereço e bairro. A **taxa de entrega** é calculada pelo servidor, de acordo com o bairro cadastrado.
-- **Pagamento manual:** Pix, cartão de crédito ou dinheiro na entrega. Cada opção abre um pop-up com o botão do **WhatsApp** da loja (mensagem pronta com o pedido) e, no Pix, a chave para copiar.
+- **Carrinho** (`/carrinho`) e **finalização** (`/finalizar-compra`): nome, telefone e a escolha entre **entrega** (endereço, bairro e ponto de referência) ou **retirada no local**, sem taxa. A **taxa de entrega** é calculada pelo servidor, de acordo com o bairro cadastrado.
+- **Pagamento manual:** Pix via WhatsApp, cartão via WhatsApp ou dinheiro (com troco). Cada opção abre um pop-up com o botão do **WhatsApp** da loja (mensagem pronta com o pedido) e, no Pix, a chave para copiar.
 - **Número do pedido** sequencial (1, 2, 3...), gerado pelo servidor.
 - **Meus pedidos:** o cliente logado acompanha o status e vê o histórico das suas compras.
-- **Painel admin:** telas de **Pedidos**, **Cupons**, **Bairros e taxas**, **Horários**, **Dados da loja** (WhatsApp e chave Pix) e **Imagens**.
+- **Painel admin:** telas de **Pedidos**, **Combos**, **Cupons**, **Bairros e taxas**, **Horários**, **Dados da loja** (WhatsApp, chave Pix e retirada), **Impressora**, **Senha** e **Imagens**.
+
+### Pedidos novos: som, aceite e impressão
+
+- Quando chega um pedido, o painel mostra um aviso em qualquer tela e **toca até ele ser aceito ou recusado**.
+- **Aceitar** confirma o pedido e o envia para a impressora. **Recusar** cancela e oferece avisar o cliente pelo WhatsApp.
+- No **Pix**, confira o comprovante antes: ao aceitar, o pedido fica como **pago**. Cartão e dinheiro ficam **a pagar** até o admin marcar.
+- O cupom tem logomarca, número, data, agendamento, cliente, quantos pedidos ele já fez, endereço com referência ou "RETIRAR NO LOCAL", itens, valores e pagamento. Dá para reimprimir na tela do pedido.
+
+**Para imprimir sozinho** (no computador ligado à impressora):
+
+1. No Windows, deixe a impressora desejada como **padrão**. Serve qualquer uma que já imprima por ele; para trocar, mude a padrão.
+2. Na pasta do projeto, com a janela do painel fechada, crie o atalho **Painel Tutookie** na área de trabalho (precisa do Google Chrome):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File ferramentas/criar-atalho-painel.ps1
+   ```
+
+3. Abra o painel pelo atalho, entre com a conta de admin e, em **Impressora**, marque **Este computador imprime os pedidos aceitos**, escolha a largura do papel e use **Imprimir teste**. Se saírem símbolos estranhos no começo do cupom (acontece em impressoras portáteis), aumente a **Proteção no começo do cupom**.
+
+O script também desliga o rodapé do Chrome no painel, que fazia a impressora puxar papel em branco. O painel precisa ficar aberto (pode estar minimizado). Sem o atalho também funciona, mas o navegador pede confirmação a cada impressão, e é preciso desmarcar **Cabeçalhos e rodapés** nessa janela. Depois de publicar o site, rode o script com `-Url "https://endereco-do-site/admin"`.
+
+### Combos
+
+- Em **Combos**, o admin define foto, nome, preço fixo, quantos itens o cliente escolhe, quantos podem ser do mesmo sabor e quais produtos participam.
+- O cliente monta o combo na página do produto, com as fotos já cadastradas. Sabores indisponíveis não aparecem.
+- Produtos novos **não entram sozinhos** nos combos: é preciso marcá-los.
 
 ### Agendamento e produtos sob encomenda
 
@@ -345,7 +392,7 @@ Além dos requisitos da entrega, a loja já funciona como e-commerce simples:
 
 ### Relatório de pedidos
 
-- Filtros por período (compra ou entrega agendada), status, pagamento, bairro e cliente, com atalhos como "Entregas agendadas para hoje" e "Este mês".
+- Filtros por período (compra ou entrega agendada), status, pagamento, entrega ou retirada, bairro e cliente, com atalhos como "Entregas agendadas para hoje" e "Este mês".
 - Totais dos pedidos filtrados e botão para **baixar a planilha (CSV)**, que abre no Excel.
 
 ## Limitações e próximos passos
@@ -353,8 +400,11 @@ Além dos requisitos da entrega, a loja já funciona como e-commerce simples:
 - A logomarca, o banner e o ícone enviados em **Imagens** ficam no banco de dados e aparecem para todos; sem eles, valem as imagens padrão em `frontend/public/images`.
 - O limite de usos do cupom é geral: não há limite por cliente.
 - As fotos dos produtos são cortadas em formato quadrado e guardadas no próprio documento do MongoDB (reduzidas no navegador).
+- O som e a impressão dependem de o painel estar aberto, e a impressão automática vale para pedidos aceitos nas últimas 12 horas.
+- O bloqueio de tentativas de login fica na memória da API e recomeça quando ela reinicia.
+- Ainda não há recuperação de senha por e-mail nem controle de estoque.
 - O pagamento é **manual** (combinado pelo WhatsApp): não há pagamento automático nem deploy nesta versão.
-- Próximos passos: pagamento automático, publicação (deploy) da API e do site, upload de imagens em armazenamento externo e notificação de novos pedidos.
+- Próximos passos: publicação (deploy) da API e do site, backup do banco, política de privacidade, pagamento automático e upload de imagens em armazenamento externo.
 
 ## Histórico
 

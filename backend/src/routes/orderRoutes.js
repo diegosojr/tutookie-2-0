@@ -10,6 +10,9 @@ import {
   getOrder,
   updateOrderStatus,
   exportOrders,
+  getAlerts,
+  takeFromPrintQueue,
+  updateOrderPayment,
 } from '../controllers/orderController.js'
 
 const router = Router()
@@ -17,7 +20,7 @@ const router = Router()
 // Comprar não exige login (se estiver logado, o pedido fica na conta)
 router.post('/', optionalAuth, asyncHandler(createOrder))
 
-// "/meus" e "/exportar" precisam vir ANTES de "/:id"
+// "/meus", "/alertas" e "/exportar" precisam vir ANTES de "/:id"
 router.get('/meus', authenticate, asyncHandler(listMyOrders))
 router.get(
   '/exportar',
@@ -25,6 +28,7 @@ router.get(
   authorize('admin'),
   asyncHandler(exportOrders),
 )
+router.get('/alertas', authenticate, authorize('admin'), asyncHandler(getAlerts))
 router.get('/', authenticate, authorize('admin'), asyncHandler(listOrders))
 router.get('/:id', authenticate, asyncHandler(getOrder))
 router.patch(
@@ -32,6 +36,18 @@ router.patch(
   authenticate,
   authorize('admin'),
   asyncHandler(updateOrderStatus),
+)
+router.patch(
+  '/:id/pagamento',
+  authenticate,
+  authorize('admin'),
+  asyncHandler(updateOrderPayment),
+)
+router.post(
+  '/:id/imprimir',
+  authenticate,
+  authorize('admin'),
+  asyncHandler(takeFromPrintQueue),
 )
 
 export default router

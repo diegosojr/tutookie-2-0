@@ -30,6 +30,7 @@ const filtrosPedidos = [
   query('q', 'Nome do cliente, telefone ou número do pedido'),
   query('status', 'novo, confirmado, em_preparo, saiu_para_entrega, entregue ou cancelado'),
   query('pagamento', 'pix, cartao ou dinheiro'),
+  query('tipoEntrega', 'entrega ou retirada'),
   query('bairro', 'Nome do bairro'),
   query('periodo', '"pedido" = data da compra (padrão); "entrega" = data agendada'),
   query('de', 'Data inicial (AAAA-MM-DD)'),
@@ -69,7 +70,7 @@ export default {
         pixNome: { type: 'string', example: 'Tutookie Cookies' },
         horarios: {
           type: 'array',
-          description: '7 dias, começando no domingo. Fechar às 00:00 = meia-noite',
+          description: '7 dias, começando no domingo. Fechar às 00:00 = fim do dia',
           items: {
             type: 'object',
             properties: {
@@ -80,6 +81,13 @@ export default {
           },
         },
         fechadaTemporariamente: { type: 'boolean', example: false },
+        retiradaAtiva: { type: 'boolean', example: true },
+        retiradaEndereco: {
+          type: 'string',
+          example: 'Rua das Flores, 100 - Centro',
+          description: 'Obrigatório com a retirada ativa',
+        },
+        retiradaReferencia: { type: 'string', example: 'Ao lado da praça' },
       },
     },
     ImagensLoja: {
@@ -128,15 +136,24 @@ export default {
     },
     PedidoEntrada: {
       type: 'object',
-      required: ['nome', 'telefone', 'rua', 'numero', 'bairroId', 'pagamento', 'itens'],
+      required: ['nome', 'telefone', 'pagamento', 'itens'],
+      description: 'Na entrega, rua, numero, referencia e bairroId são obrigatórios',
       properties: {
+        tipoEntrega: { type: 'string', enum: ['entrega', 'retirada'], example: 'entrega' },
         nome: { type: 'string', example: 'Cliente Teste' },
         telefone: { type: 'string', example: '(83) 99999-9999' },
         rua: { type: 'string', example: 'Rua das Flores' },
         numero: { type: 'string', example: '100' },
         complemento: { type: 'string', example: 'Apto 2' },
+        referencia: { type: 'string', example: 'Ao lado da padaria' },
         bairroId: { type: 'string', example: 'COLE-AQUI-O-ID-DO-BAIRRO' },
         pagamento: { type: 'string', enum: ['pix', 'cartao', 'dinheiro'], example: 'pix' },
+        trocoPara: {
+          type: 'number',
+          nullable: true,
+          example: null,
+          description: 'Só em dinheiro; não pode ser menor que o total',
+        },
         observacao: { type: 'string', example: '' },
         cupom: { type: 'string', example: '', description: 'Opcional' },
         dataAgendamento: {
@@ -157,6 +174,18 @@ export default {
             properties: {
               produtoId: { type: 'string', example: 'COLE-AQUI-O-ID-DO-PRODUTO' },
               quantidade: { type: 'integer', example: 2 },
+              escolhas: {
+                type: 'array',
+                description: 'Só nos combos: os sabores de cada combo',
+                example: [],
+                items: {
+                  type: 'object',
+                  properties: {
+                    produtoId: { type: 'string' },
+                    quantidade: { type: 'integer' },
+                  },
+                },
+              },
             },
           },
         },
@@ -168,7 +197,10 @@ export default {
         id: { type: 'string' },
         numero: { type: 'integer', example: 1 },
         cliente: { type: 'object' },
+        tipoEntrega: { type: 'string', enum: ['entrega', 'retirada'] },
         endereco: { type: 'object' },
+        trocoPara: { type: 'number', nullable: true },
+        pago: { type: 'boolean' },
         itens: { type: 'array', items: { type: 'object' } },
         subtotal: { type: 'number' },
         cupom: { type: 'object', nullable: true, description: 'Código e tipo do cupom usado' },
@@ -251,6 +283,7 @@ export default {
           required: ['codigo', 'itens'],
           properties: {
             codigo: { type: 'string', example: 'NATAL10' },
+            tipoEntrega: { type: 'string', enum: ['entrega', 'retirada'], example: 'entrega' },
             itens: {
               type: 'array',
               items: {
@@ -471,6 +504,52 @@ export default {
         },
       },
     },
+    '/api/pedidos/alertas': {
+      get: {
+        tags: ['Pedidos'],
+        summary: 'Pedidos novos e fila de impressão, consultados pelo painel (admin)',
+        security: protegido,
+        responses: {
+          200: { description: 'total, novos, impressao (IDs) e, às vezes, um token renovado' },
+          401: erro('Sem login'),
+          403: erro('Sem permissão (somente admin)'),
+        },
+      },
+    },
+    '/api/pedidos/{id}/imprimir': {
+      post: {
+        tags: ['Pedidos'],
+        summary: 'Retira o pedido da fila e devolve os dados para imprimir (admin)',
+        security: protegido,
+        parameters: [idParam('do pedido')],
+        responses: {
+          200: ok('Pedido', '#/components/schemas/Pedido'),
+          401: erro('Sem login'),
+          403: erro('Sem permissão (somente admin)'),
+          409: erro('Outro computador já pegou este pedido'),
+        },
+      },
+    },
+    '/api/pedidos/{id}/pagamento': {
+      patch: {
+        tags: ['Pedidos'],
+        summary: 'Marca o pedido como pago ou a pagar (admin)',
+        security: protegido,
+        parameters: [idParam('do pedido')],
+        requestBody: jsonBody({
+          type: 'object',
+          required: ['pago'],
+          properties: { pago: { type: 'boolean', example: true } },
+        }),
+        responses: {
+          200: ok('Pedido atualizado', '#/components/schemas/Pedido'),
+          400: erro('Dados inválidos'),
+          401: erro('Sem login'),
+          403: erro('Sem permissão (somente admin)'),
+          404: erro('Pedido não encontrado'),
+        },
+      },
+    },
     '/api/pedidos/{id}/status': {
       patch: {
         tags: ['Pedidos'],
@@ -480,7 +559,14 @@ export default {
         requestBody: jsonBody({
           type: 'object',
           required: ['status'],
-          properties: { status: { type: 'string', example: 'confirmado' } },
+          properties: {
+            status: { type: 'string', example: 'confirmado' },
+            statusAtual: {
+              type: 'string',
+              example: 'novo',
+              description: 'Opcional: só muda se o pedido ainda estiver neste status',
+            },
+          },
         }),
         responses: {
           200: ok('Pedido atualizado', '#/components/schemas/Pedido'),

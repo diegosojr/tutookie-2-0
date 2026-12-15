@@ -422,3 +422,88 @@
   white-space: nowrap;
   margin: 0;
 }
+
+/* ---------- Combos ---------- */
+.item-choices {
+  display: block;
+  margin: 0;
+  color: #555760;
+  font-size: 0.875rem;
+}
+
+.combo {
+  margin-top: var(--space-6);
+}
+
+.combo h2 {
+  margin-bottom: var(--space-1);
+  font-size: 1.25rem;
+}
+
+.combo__options {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.combo__option {
+  display: grid;
+  grid-template-columns: 3.5rem 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.combo__option img,
+.combo__no-image {
+  width: 3.5rem;
+  height: 3.5rem;
+  background: var(--color-gray-light);
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.combo__name {
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Acompanha a rolagem: o cliente sempre vê quantos faltam */
+.combo__footer {
+  position: sticky;
+  bottom: calc(var(--tabbar-height) + var(--space-2));
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-cream);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.combo__footer p {
+  margin: 0;
+}
+
+/* ---------- Retirada e troco ---------- */
+.pickup-address {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-cream);
+  border: 1px dashed var(--color-orange);
+  border-radius: var(--radius-md);
+}
+
+.change-field {
+  margin-top: var(--space-4);
+}

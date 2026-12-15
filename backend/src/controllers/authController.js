@@ -1,18 +1,14 @@
 import bcrypt from 'bcryptjs'
-import jwt from 'jsonwebtoken'
 import User from '../models/User.js'
 import { httpError } from '../utils/httpError.js'
 import { toUser } from '../utils/serializers.js'
+import { signToken } from '../utils/token.js'
+import { clearFailures, ensureNotBlocked, registerFailure } from '../utils/loginLimit.js'
+
+// Senhas que aparecem no README: o painel pede para trocar
+const KNOWN_PASSWORDS = ['admin123', 'cliente123']
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-function signToken(user) {
-  return jwt.sign(
-    { sub: String(user._id), perfil: user.perfil },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' },
-  )
-}
 
 export async function register(req, res) {
   const { nome = '', email = '', senha = '' } = req.body ?? {}
@@ -69,15 +65,59 @@ export async function login(req, res) {
     throw httpError(400, 'Dados inválidos. Corrija os campos indicados.', errors)
   }
 
-  const user = await User.findOne({
-    email: String(email).trim().toLowerCase(),
-  }).select('+senha')
+  const emailNormalized = String(email).trim().toLowerCase()
+  ensureNotBlocked(req.ip, emailNormalized)
+
+  const user = await User.findOne({ email: emailNormalized }).select('+senha')
 
   const passwordOk = user && (await bcrypt.compare(String(senha), user.senha))
   if (!passwordOk) {
+    registerFailure(req.ip, emailNormalized)
     throw httpError(401, 'E-mail ou senha incorretos.')
   }
+  clearFailures(req.ip, emailNormalized)
 
+  res.json({
+    token: signToken(user),
+    user: {
+      ...toUser(user),
+      ...(KNOWN_PASSWORDS.includes(String(senha)) ? { trocarSenha: true } : {}),
+    },
+  })
+}
+
+// PUT /api/auth/senha (logado). Os outros aparelhos precisam entrar de novo.
+export async function changePassword(req, res) {
+  const senhaAtual = String(req.body?.senhaAtual ?? '')
+  const novaSenha = String(req.body?.novaSenha ?? '')
+  const errors = {}
+
+  if (!senhaAtual) errors.senhaAtual = 'Informe a senha atual.'
+  if (!novaSenha) errors.novaSenha = 'Informe a nova senha.'
+  else if (novaSenha.length < 8)
+    errors.novaSenha = 'A nova senha deve ter pelo menos 8 caracteres.'
+  else if (novaSenha.length > 72)
+    errors.novaSenha = 'A nova senha deve ter no máximo 72 caracteres.'
+  else if (novaSenha === senhaAtual || KNOWN_PASSWORDS.includes(novaSenha))
+    errors.novaSenha = 'Escolha uma senha diferente da atual.'
+
+  if (Object.keys(errors).length > 0) {
+    throw httpError(400, 'Dados inválidos. Corrija os campos indicados.', errors)
+  }
+
+  ensureNotBlocked(req.ip, req.user.email)
+  const user = await User.findById(req.user._id).select('+senha')
+  if (!(await bcrypt.compare(senhaAtual, user.senha))) {
+    registerFailure(req.ip, user.email)
+    throw httpError(400, 'A senha atual está incorreta.', {
+      senhaAtual: 'A senha atual está incorreta.',
+    })
+  }
+  clearFailures(req.ip, user.email)
+
+  user.senha = await bcrypt.hash(novaSenha, 10)
+  user.versaoSessao = (user.versaoSessao ?? 0) + 1
+  await user.save()
   res.json({ token: signToken(user), user: toUser(user) })
 }
 

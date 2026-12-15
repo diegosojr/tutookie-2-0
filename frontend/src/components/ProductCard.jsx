@@ -68,7 +68,15 @@ function ProductCard({ product }) {
           )}
         </p>
 
-        {product.disponivel ? (
+        {product.disponivel && product.combo ? (
+          <Link
+            to={`/produto/${product.id}`}
+            className="btn btn--small product-card__add"
+            aria-label={`Montar ${product.nome}`}
+          >
+            Montar combo
+          </Link>
+        ) : product.disponivel ? (
           <>
             <button
               type="button"

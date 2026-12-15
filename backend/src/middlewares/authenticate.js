@@ -24,6 +24,12 @@ export default asyncHandler(async (req, res, next) => {
     throw httpError(401, 'Usuário não encontrado. Faça login novamente.')
   }
 
+  // A senha mudou depois deste login
+  if ((payload.versao ?? 0) !== (user.versaoSessao ?? 0)) {
+    throw httpError(401, 'Sua senha mudou. Faça login novamente.')
+  }
+
   req.user = user
+  req.loginAt = payload.iat * 1000
   next()
 })

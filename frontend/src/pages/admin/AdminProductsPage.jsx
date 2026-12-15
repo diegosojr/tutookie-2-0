@@ -15,7 +15,11 @@ import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 const PAGE_SIZE = 6
 const NO_FILTERS = { q: '', categoria: '', disponibilidade: '' }
 
-function AdminProductsPage() {
+// Com "combo", mostra só os combos (/admin/combos); sem, só os produtos comuns.
+function AdminProductsPage({ combo = false }) {
+  const basePath = combo ? '/admin/combos' : '/admin/produtos'
+  const noun = combo ? 'combo' : 'produto'
+  const title = combo ? 'Combos' : 'Produtos'
   const location = useLocation()
   const categories = useAsyncData(listCategories)
 
@@ -47,10 +51,11 @@ function AdminProductsPage() {
         q: filters.q.trim(),
         categoria: filters.categoria,
         disponivel: filters.disponibilidade,
+        tipo: combo ? 'combo' : 'simples',
         pagina: page,
         limite: PAGE_SIZE,
       }),
-    [filters, page],
+    [filters, page, combo],
   )
   const products = useAsyncData(fetchProducts)
 
@@ -71,7 +76,7 @@ function AdminProductsPage() {
       await deleteProduct(toDelete.id)
       setFeedback({
         type: 'success',
-        text: `Produto "${toDelete.nome}" excluído.`,
+        text: `${combo ? 'Combo' : 'Produto'} "${toDelete.nome}" excluído.`,
       })
       products.reload()
     } catch (error) {
@@ -89,12 +94,12 @@ function AdminProductsPage() {
   let content
 
   if (isLoading) {
-    content = <StatusMessage type="loading" title="Carregando produtos..." />
+    content = <StatusMessage type="loading" title={`Carregando ${noun}s...`} />
   } else if (hasError) {
     content = (
       <StatusMessage
         type="error"
-        title="Não foi possível carregar os produtos"
+        title={`Não foi possível carregar os ${noun}s`}
         message={(products.error ?? categories.error).message}
         onRetry={() => {
           products.reload()
@@ -176,17 +181,21 @@ function AdminProductsPage() {
         {noProductsAtAll ? (
           <StatusMessage
             type="empty"
-            title="Nenhum produto cadastrado"
-            message="Cadastre o primeiro produto da loja."
+            title={`Nenhum ${noun} cadastrado`}
+            message={
+              combo
+                ? 'Monte um combo com os produtos que já estão cadastrados.'
+                : 'Cadastre o primeiro produto da loja.'
+            }
           >
-            <Link to="/admin/produtos/novo" className="btn">
-              Cadastrar produto
+            <Link to={`${basePath}/novo`} className="btn">
+              Cadastrar {noun}
             </Link>
           </StatusMessage>
         ) : total === 0 ? (
           <StatusMessage
             type="empty"
-            title="Nenhum produto encontrado"
+            title={`Nenhum ${noun} encontrado`}
             message="Tente outro nome ou remova algum filtro."
             onRetry={clearFilters}
             actionLabel="Limpar filtros"
@@ -194,7 +203,7 @@ function AdminProductsPage() {
         ) : (
           <>
             <p className="catalog__count" role="status">
-              {total === 1 ? '1 produto' : `${total} produtos`}
+              {total === 1 ? `1 ${noun}` : `${total} ${noun}s`}
               {totalPages > 1 && ` — página ${currentPage} de ${totalPages}`}
             </p>
 
@@ -240,6 +249,12 @@ function AdminProductsPage() {
                       </td>
                       <th scope="row" className="admin-table__name">
                         {product.nome}
+                        {product.combo && (
+                          <span className="admin-table__note">
+                            {product.combo.quantidade} itens ·{' '}
+                            {product.combo.produtos.length} sabores
+                          </span>
+                        )}
                       </th>
                       <td>{product.categoriaNome ?? 'Sem categoria'}</td>
                       <td>{formatPrice(product.preco)}</td>
@@ -258,7 +273,7 @@ function AdminProductsPage() {
                       <td>
                         <div className="admin-table__actions">
                           <Link
-                            to={`/admin/produtos/${product.id}/editar`}
+                            to={`${basePath}/${product.id}/editar`}
                             className="btn btn--secondary btn--small"
                             aria-label={`Editar ${product.nome}`}
                           >
@@ -297,9 +312,9 @@ function AdminProductsPage() {
   return (
     <>
       <div className="page-actions">
-        <h1>Produtos</h1>
-        <Link to="/admin/produtos/novo" className="btn">
-          Novo produto
+        <h1>{title}</h1>
+        <Link to={`${basePath}/novo`} className="btn">
+          Novo {noun}
         </Link>
       </div>
 
@@ -316,7 +331,7 @@ function AdminProductsPage() {
 
       <ConfirmDialog
         open={Boolean(toDelete)}
-        title="Excluir produto?"
+        title={`Excluir ${noun}?`}
         message={
           toDelete
             ? `Tem certeza de que deseja excluir "${toDelete.nome}"? Esta ação não pode ser desfeita.`

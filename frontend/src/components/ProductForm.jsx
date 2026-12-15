@@ -7,6 +7,7 @@ import {
   priceToInput,
   validateProduct,
 } from '../utils/productValidation.js'
+import ComboFields from './ComboFields.jsx'
 import { processImageFile, MAX_FILE_SIZE_MB } from '../utils/image.js'
 
 // Valores iniciais: do produto (edição) ou vazios (cadastro).
@@ -24,10 +25,24 @@ function buildInitialValues(product) {
     antecedenciaHoras: product?.antecedenciaHoras
       ? String(product.antecedenciaHoras)
       : '',
+    comboQuantidade: product?.combo ? String(product.combo.quantidade) : '',
+    comboMaxPorSabor: product?.combo?.maxPorSabor
+      ? String(product.combo.maxPorSabor)
+      : '',
+    comboProdutos: product?.combo?.produtos ?? [],
   }
 }
 
-function ProductForm({ product, categories, onSubmit, submitLabel }) {
+// "comboOptions" (lista de produtos) liga o modo combo do formulário.
+function ProductForm({
+  product,
+  categories,
+  comboOptions = null,
+  listPath = '/admin/produtos',
+  onSubmit,
+  submitLabel,
+}) {
+  const isCombo = comboOptions !== null
   const [values, setValues] = useState(() => buildInitialValues(product))
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState('')
@@ -103,8 +118,17 @@ function ProductForm({ product, categories, onSubmit, submitLabel }) {
         antecedenciaHoras: values.porEncomenda
           ? Number(values.antecedenciaHoras)
           : 0,
+        ...(isCombo
+          ? {
+              combo: {
+                quantidade: values.comboQuantidade.trim(),
+                maxPorSabor: values.comboMaxPorSabor.trim(),
+                produtos: values.comboProdutos,
+              },
+            }
+          : {}),
       })
-        } catch (error) {
+    } catch (error) {
       if (error.errors) {
         setErrors(error.errors)
         const firstInvalid = FIELD_ORDER.find((name) => error.errors[name])
@@ -259,6 +283,16 @@ function ProductForm({ product, categories, onSubmit, submitLabel }) {
         </div>
       </div>
 
+      {isCombo && (
+        <ComboFields
+          values={values}
+          errors={errors}
+          products={comboOptions}
+          categories={categories}
+          setField={setField}
+        />
+      )}
+
       <div className="field">
         <label htmlFor="campo-etiqueta">Etiqueta</label>
         <select
@@ -284,7 +318,9 @@ function ProductForm({ product, categories, onSubmit, submitLabel }) {
       </div>
 
       <div className="field">
-        <label htmlFor="campo-imagem">Imagem do produto</label>
+        <label htmlFor="campo-imagem">
+          Imagem do {isCombo ? 'combo' : 'produto'}
+        </label>
         <input
           id="campo-imagem"
           type="file"
@@ -311,7 +347,7 @@ function ProductForm({ product, categories, onSubmit, submitLabel }) {
           <div className="image-preview">
             <img
               src={values.imagem}
-              alt="Pré-visualização da imagem do produto"
+              alt={`Pré-visualização da imagem do ${isCombo ? 'combo' : 'produto'}`}
             />
             <button
               type="button"
@@ -332,7 +368,9 @@ function ProductForm({ product, categories, onSubmit, submitLabel }) {
           checked={values.disponivel}
           onChange={(event) => setField('disponivel', event.target.checked)}
         />
-        <label htmlFor="campo-disponivel">Produto disponível para venda</label>
+        <label htmlFor="campo-disponivel">
+          {isCombo ? 'Combo' : 'Produto'} disponível para venda
+        </label>
       </div>
       <div className="field field--check">
         <input
@@ -385,7 +423,7 @@ function ProductForm({ product, categories, onSubmit, submitLabel }) {
         >
           {submitting ? 'Salvando...' : submitLabel}
         </button>
-        <Link to="/admin/produtos" className="btn btn--secondary">
+        <Link to={listPath} className="btn btn--secondary">
           Cancelar
         </Link>
       </div>

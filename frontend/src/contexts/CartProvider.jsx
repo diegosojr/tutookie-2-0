@@ -12,10 +12,16 @@ function readCart() {
   try {
     const saved = JSON.parse(localStorage.getItem(CART_KEY))
     if (!Array.isArray(saved)) return []
-    return saved.filter(
-      (item) =>
-        item && typeof item.productId === 'string' && item.quantidade > 0,
-    )
+    return saved
+      .filter(
+        (item) =>
+          item && typeof item.productId === 'string' && item.quantidade > 0,
+      )
+      .map((item) => ({
+        ...item,
+        key: item.key ?? item.productId,
+        escolhas: item.escolhas ?? [],
+      }))
   } catch {
     return []
   }
@@ -30,6 +36,13 @@ function saveCart(items) {
   }
 }
 
+// Combos iguais com sabores diferentes ocupam linhas separadas
+const buildKey = (productId, choices) =>
+  [
+    productId,
+    ...choices.map((c) => `${c.produtoId}:${c.quantidade}`).sort(),
+  ].join('|')
+
 const clampQuantity = (value) =>
   Math.min(Math.max(Math.trunc(Number(value)) || 1, 1), MAX_QUANTITY)
 
@@ -42,7 +55,9 @@ export function CartProvider({ children }) {
     saveCart(items)
   }, [items])
 
-  const addItem = useCallback((product, quantity = 1) => {
+  // "choices" são os sabores, quando o produto é um combo
+  const addItem = useCallback((product, quantity = 1, choices = []) => {
+    const key = buildKey(product.id, choices)
     // Guardamos só o necessário (sem a imagem) para não lotar o armazenamento.
     // O preço final é sempre recalculado pelo servidor ao fechar o pedido.
     const details = {
@@ -55,11 +70,11 @@ export function CartProvider({ children }) {
     }
 
     setItems((current) => {
-      const found = current.find((item) => item.productId === product.id)
+      const found = current.find((item) => item.key === key)
 
       if (found) {
         return current.map((item) =>
-          item.productId === product.id
+          item.key === key
             ? {
                 ...item,
                 ...details,
@@ -72,7 +87,9 @@ export function CartProvider({ children }) {
       return [
         ...current,
         {
+          key,
           productId: product.id,
+          escolhas: choices,
           ...details,
           quantidade: clampQuantity(quantity),
         },
@@ -80,18 +97,18 @@ export function CartProvider({ children }) {
     })
   }, [])
 
-  const setQuantity = useCallback((productId, quantity) => {
+  const setQuantity = useCallback((key, quantity) => {
     setItems((current) =>
       current.map((item) =>
-        item.productId === productId
+        item.key === key
           ? { ...item, quantidade: clampQuantity(quantity) }
           : item,
       ),
     )
   }, [])
 
-  const removeItem = useCallback((productId) => {
-    setItems((current) => current.filter((item) => item.productId !== productId))
+  const removeItem = useCallback((key) => {
+    setItems((current) => current.filter((item) => item.key !== key))
   }, [])
 
   const clear = useCallback(() => setItems([]), [])

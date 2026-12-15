@@ -23,6 +23,15 @@ export async function register(nome, email, senha) {
   return data.user
 }
 
+export async function changePassword(senhaAtual, novaSenha) {
+  const data = await request('/auth/senha', {
+    method: 'PUT',
+    body: { senhaAtual, novaSenha },
+  })
+  saveSession(data.token, data.user)
+  return data.user
+}
+
 export function logout() {
   clearSession()
 }

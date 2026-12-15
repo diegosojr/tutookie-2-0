@@ -3,10 +3,11 @@ import { Link, useLocation } from 'react-router'
 import { useAuth } from '../../hooks/useAuth.js'
 import { useAsyncData } from '../../hooks/useAsyncData.js'
 import { getStore, getLastOrder } from '../../services/orderService.js'
-import { formatPrice } from '../../utils/format.js'
-import { paymentLabel } from '../../utils/whatsapp.js'
+import { deliveryNoun, formatAddress, isPickup } from '../../utils/orders.js'
+import { describeChange, paymentLabel } from '../../utils/whatsapp.js'
 import { formatSchedule } from '../../utils/schedule.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
+import OrderLines from '../../components/OrderLines.jsx'
 import OrderTotals from '../../components/OrderTotals.jsx'
 import PaymentDialog from '../../components/PaymentDialog.jsx'
 
@@ -39,7 +40,7 @@ function OrderPlacedPage() {
     )
   }
 
-  const address = order.endereco
+  const pickup = isPickup(order)
 
   return (
     <section className="placed" aria-labelledby="placed-title">
@@ -47,35 +48,34 @@ function OrderPlacedPage() {
         <h1 id="placed-title">Pedido nº {order.numero} recebido!</h1>
         <p>
           Falta só um passo: envie o pedido pelo WhatsApp para confirmarmos o
-          pagamento e a entrega.
+          pagamento e {pickup ? 'a retirada' : 'a entrega'}.
         </p>
       </header>
 
       <div className="summary">
         <h2>Resumo</h2>
-        <ul className="summary__lines">
-          {order.itens.map((item) => (
-            <li key={item.produtoId} className="summary__row">
-              <span>
-                {item.quantidade}x {item.nome}
-              </span>
-              <span>{formatPrice(item.subtotal)}</span>
-            </li>
-          ))}
-        </ul>
+        <OrderLines items={order.itens} />
         <OrderTotals order={order} />
         <p className="summary__note">
           Pagamento: {paymentLabel(order.pagamento)}
+          {describeChange(order) && ` · ${describeChange(order)}`}
           {order.agendamento && (
             <>
               <br />
-              Entrega agendada para: {formatSchedule(order.agendamento)}
+              {deliveryNoun(order)} agendada para:{' '}
+              {formatSchedule(order.agendamento)}
             </>
           )}
           <br />
-          Entrega em: {address.rua}, {address.numero}
-          {address.complemento ? ` (${address.complemento})` : ''} —{' '}
-          {address.bairro}
+          {pickup ? (
+            <>
+              Retirar em: {store.data?.retiradaEndereco}
+              {store.data?.retiradaReferencia &&
+                ` (${store.data.retiradaReferencia})`}
+            </>
+          ) : (
+            <>Entrega em: {formatAddress(order.endereco)}</>
+          )}
         </p>
       </div>
 

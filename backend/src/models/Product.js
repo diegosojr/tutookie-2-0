@@ -3,6 +3,19 @@ import { normalizeText } from '../utils/text.js'
 
 export const TAGS = ['', 'Novidade', 'Mais pedido', 'Destaque']
 
+// Regras do combo. Produto comum não tem este campo (fica null).
+const comboSchema = new mongoose.Schema(
+  {
+    // Quantos itens o cliente escolhe. Exemplo: combo de 5 cookies
+    quantidade: { type: Number, required: true },
+    // Máximo de itens do mesmo sabor. 0 = sem limite
+    maxPorSabor: { type: Number, default: 0 },
+    // Produtos que o cliente pode escolher
+    produtos: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
+  },
+  { _id: false },
+)
+
 // Produto: cada produto pertence a UMA categoria (campo "categoria").
 const productSchema = new mongoose.Schema(
   {
@@ -51,6 +64,7 @@ const productSchema = new mongoose.Schema(
     porEncomenda: { type: Boolean, default: false },
     // Antecedência mínima do agendamento, em horas (1 a 720)
     antecedenciaHoras: { type: Number, default: 0 },
+    combo: { type: comboSchema, default: null },
     busca: { type: String, select: false },
   },
   { timestamps: true },

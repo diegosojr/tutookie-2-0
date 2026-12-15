@@ -44,9 +44,6 @@ const weekdayOf = (dateText) => new Date(`${dateText}T00:00:00Z`).getUTCDay()
 const slotToDate = (dateText, timeText) =>
   new Date(`${dateText}T${timeText}:00-03:00`)
 
-// "22:00" ou "meia-noite"
-const formatClosing = (time) => (time === '00:00' ? 'meia-noite' : time)
-
 // Diz se a loja está aberta agora e o texto para mostrar ao cliente.
 export function getStoreStatus(store, now) {
   if (store.fechadaTemporariamente) {
@@ -62,7 +59,7 @@ export function getStoreStatus(store, now) {
     return {
       open: true,
       title: 'Loja aberta',
-      detail: `até ${formatClosing(store.horarios[today].fecha)}`,
+      detail: `até ${store.horarios[today].fecha}`,
     }
   }
 
@@ -114,7 +111,7 @@ export function describeDay(dateText, hours) {
   const weekday = weekdayOf(dateText)
   const day = hours[weekday]
   return day.aberto
-    ? `${WEEKDAYS[weekday]}: entregas das ${day.abre} à${day.fecha === '00:00' ? '' : 's'} ${formatClosing(day.fecha)}.`
+    ? `${WEEKDAYS[weekday]}: horários das ${day.abre} às ${day.fecha}.`
     : `${WEEKDAYS[weekday]}: a loja não abre. Escolha outra data.`
 }
 

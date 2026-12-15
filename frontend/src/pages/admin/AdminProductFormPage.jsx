@@ -1,18 +1,28 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useAsyncData } from '../../hooks/useAsyncData.js'
 import {
   getProductById,
   listCategories,
+  createCategory,
   createProduct,
   updateProduct,
 } from '../../services/productService.js'
+import { listAllProducts } from '../../services/adminService.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 import ProductForm from '../../components/ProductForm.jsx'
 
-// Serve para as duas rotas:
-// /admin/produtos/novo (cadastro) e /admin/produtos/:id/editar (edição).
-function AdminProductFormPage() {
+// Opção que cria a categoria "Combos" junto com o primeiro combo
+const NEW_CATEGORY = { id: 'nova-categoria', nome: 'Combos (criar agora)' }
+
+const isCombosName = (category) => /\bcombos?\b/i.test(category.nome.trim())
+
+// Serve para cadastrar e editar produtos (/admin/produtos) e, com "combo",
+// também os combos (/admin/combos).
+function AdminProductFormPage({ combo = false }) {
+  const listPath = combo ? '/admin/combos' : '/admin/produtos'
+  const noun = combo ? 'Combo' : 'Produto'
+  const createdCategory = useRef(null)
   const { id } = useParams()
   const isEditing = Boolean(id)
   const navigate = useNavigate()
@@ -23,9 +33,21 @@ function AdminProductFormPage() {
     [id, isEditing],
   )
   const product = useAsyncData(fetchProduct)
-  const categories = useAsyncData(listCategories)
+  const fetchFormData = useCallback(
+    () =>
+      Promise.all([listCategories(), combo ? listAllProducts('simples') : null]),
+    [combo],
+  )
+  const formData = useAsyncData(fetchFormData)
 
-  async function handleSubmit(data) {
+  async function handleSubmit(values) {
+    const data = { ...values }
+    if (data.categoriaId === NEW_CATEGORY.id) {
+      // Se o combo der erro, a próxima tentativa usa a categoria já criada
+      createdCategory.current ??= await createCategory({ nome: 'Combos' })
+      data.categoriaId = createdCategory.current.id
+    }
+
     if (isEditing) {
       await updateProduct(id, data)
     } else {
@@ -33,20 +55,20 @@ function AdminProductFormPage() {
     }
 
     // Volta para a lista com uma mensagem de sucesso
-    navigate('/admin/produtos', {
+    navigate(listPath, {
       state: {
         feedback: {
           type: 'success',
-          text: `Produto "${data.nome}" ${isEditing ? 'atualizado' : 'cadastrado'} com sucesso.`,
+          text: `${noun} "${data.nome}" ${isEditing ? 'atualizado' : 'cadastrado'} com sucesso.`,
         },
       },
     })
   }
 
-  const title = isEditing ? 'Editar produto' : 'Novo produto'
+  const title = `${isEditing ? 'Editar' : 'Novo'} ${noun.toLowerCase()}`
   const isLoading =
-    product.status === 'loading' || categories.status === 'loading'
-  const hasError = product.status === 'error' || categories.status === 'error'
+    product.status === 'loading' || formData.status === 'loading'
+  const hasError = product.status === 'error' || formData.status === 'error'
 
   let content
 
@@ -57,33 +79,37 @@ function AdminProductFormPage() {
       <StatusMessage
         type="error"
         title="Não foi possível carregar o formulário"
-        message={(product.error ?? categories.error).message}
+        message={(product.error ?? formData.error).message}
         onRetry={() => {
           product.reload()
-          categories.reload()
+          formData.reload()
         }}
       />
     )
-  } else if (isEditing && product.data === null) {
+  } else if (isEditing && (!product.data || Boolean(product.data.combo) !== combo)) {
     content = (
       <StatusMessage
         type="empty"
-        title="Produto não encontrado"
-        message="Esse produto não existe ou já foi excluído."
+        title={`${noun} não encontrado`}
+        message={`Esse ${noun.toLowerCase()} não existe ou já foi excluído.`}
       >
-        <Link to="/admin/produtos" className="btn">
+        <Link to={listPath} className="btn">
           Voltar para a lista
         </Link>
       </StatusMessage>
     )
   } else {
+    const [categories, comboOptions] = formData.data
+    const needsCategory = combo && !categories.some(isCombosName)
     content = (
       <ProductForm
         key={id ?? 'novo'}
         product={product.data}
-        categories={categories.data}
+        categories={needsCategory ? [NEW_CATEGORY, ...categories] : categories}
+        comboOptions={comboOptions}
+        listPath={listPath}
         onSubmit={handleSubmit}
-        submitLabel={isEditing ? 'Salvar alterações' : 'Cadastrar produto'}
+        submitLabel={isEditing ? 'Salvar alterações' : `Cadastrar ${noun.toLowerCase()}`}
       />
     )
   }

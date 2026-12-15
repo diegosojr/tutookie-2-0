@@ -15,6 +15,8 @@ import {
 } from '../../services/orderService.js'
 import { formatPrice } from '../../utils/format.js'
 import { describeCoupon } from '../../utils/coupon.js'
+import { describeChoices } from '../../utils/product.js'
+import { isPickup as isPickupOrder } from '../../utils/orders.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 import {
   availableSlots,
@@ -27,21 +29,24 @@ import {
 const FIELD_ORDER = [
   'nome',
   'telefone',
+  'tipoEntrega',
   'rua',
   'numero',
   'complemento',
   'bairroId',
+  'referencia',
   'dataAgendamento',
   'horaAgendamento',
   'cupom',
   'pagamento',
+  'trocoPara',
   'observacao',
 ]
 
 const PAYMENTS = [
-  { value: 'pix', label: 'Pix' },
-  { value: 'cartao', label: 'Cartão de crédito' },
-  { value: 'dinheiro', label: 'Dinheiro na entrega' },
+  { value: 'pix', label: 'Pix (comprovante pelo WhatsApp)' },
+  { value: 'cartao', label: 'Cartão (combinado pelo WhatsApp)' },
+  { value: 'dinheiro', label: 'Dinheiro' },
 ]
 
 const EMPTY_VALUES = {
@@ -51,7 +56,10 @@ const EMPTY_VALUES = {
   numero: '',
   complemento: '',
   bairroId: '',
+  referencia: '',
+  tipoEntrega: 'entrega',
   pagamento: '',
+  trocoPara: '',
   observacao: '',
   cupom: '',
   entregaTipo: 'imediata',
@@ -62,7 +70,8 @@ const EMPTY_VALUES = {
 // Dados que já vêm preenchidos: último pedido da conta > dados salvos no
 // navegador > só o nome da conta.
 function buildInitialValues(user, neighborhoods, lastOrder) {
-  if (lastOrder) {
+  // O último pedido pode ter sido de retirada, sem endereço
+  if (lastOrder && !isPickupOrder(lastOrder)) {
     const sameNeighborhood = neighborhoods.find(
       (n) => n.nome.toLowerCase() === lastOrder.endereco.bairro.toLowerCase(),
     )
@@ -73,6 +82,7 @@ function buildInitialValues(user, neighborhoods, lastOrder) {
       rua: lastOrder.endereco.rua,
       numero: lastOrder.endereco.numero,
       complemento: lastOrder.endereco.complemento,
+      referencia: lastOrder.endereco.referencia,
       bairroId: sameNeighborhood?.id ?? '',
     }
   }
@@ -82,16 +92,21 @@ function buildInitialValues(user, neighborhoods, lastOrder) {
     const stillExists = neighborhoods.some((n) => n.id === saved.bairroId)
     return {
       ...EMPTY_VALUES,
-      nome: saved.nome ?? '',
-      telefone: saved.telefone ?? '',
+      nome: lastOrder?.cliente.nome ?? saved.nome ?? '',
+      telefone: lastOrder?.cliente.telefone ?? saved.telefone ?? '',
       rua: saved.rua ?? '',
       numero: saved.numero ?? '',
       complemento: saved.complemento ?? '',
+      referencia: saved.referencia ?? '',
       bairroId: stillExists ? saved.bairroId : '',
     }
   }
 
-  return { ...EMPTY_VALUES, nome: user?.nome ?? '' }
+  return {
+    ...EMPTY_VALUES,
+    nome: lastOrder?.cliente.nome ?? user?.nome ?? '',
+    telefone: lastOrder?.cliente.telefone ?? '',
+  }
 }
 
 function CheckoutForm({ user, neighborhoods, lastOrder }) {
@@ -110,9 +125,16 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
+  // Retirada: só se a loja ativou no painel. Sem bairros, é a única opção.
+  const isPickup =
+    store.retiradaAtiva &&
+    (values.tipoEntrega === 'retirada' || neighborhoods.length === 0)
+  const tipoEntrega = isPickup ? 'retirada' : 'entrega'
+
   // A taxa vem do bairro escolhido (o servidor confere de novo ao fechar)
   const selected = neighborhoods.find((n) => n.id === values.bairroId)
-  const fee = selected && !coupon?.freteGratis ? selected.taxa : 0
+  const fee =
+    selected && !isPickup && !coupon?.freteGratis ? selected.taxa : 0
   const discount = coupon?.desconto ?? 0
   const total = Math.round((subtotal - discount + fee) * 100) / 100
 
@@ -124,10 +146,18 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
   const cartItems = items.map((item) => ({
     produtoId: item.productId,
     quantidade: item.quantidade,
+    escolhas: item.escolhas.map(({ produtoId, quantidade }) => ({
+      produtoId,
+      quantidade,
+    })),
   }))
 
   function handleChange(event) {
     const { name, value } = event.target
+    // Na retirada não há frete: o cupom de frete grátis deixa de valer
+    if (name === 'tipoEntrega' && value === 'retirada' && coupon?.freteGratis) {
+      removeCoupon()
+    }
     setValues((current) => {
       const next = { ...current, [name]: value }
       // Se mudou a data e o horário escolhido não existe nela, limpa o horário
@@ -149,7 +179,7 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
     setErrors((current) => ({ ...current, cupom: undefined }))
     setCheckingCoupon(true)
     try {
-      const result = await checkCoupon(values.cupom, cartItems)
+      const result = await checkCoupon(values.cupom, cartItems, tipoEntrega)
       setCoupon(result)
       setValues((current) => ({ ...current, cupom: result.codigo }))
     } catch (error) {
@@ -177,6 +207,7 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
       // Quem valida tudo (e calcula preços, taxa e total) é a API
       const order = await createOrder({
         ...values,
+        tipoEntrega,
         dataAgendamento: scheduled ? values.dataAgendamento : '',
         horaAgendamento: scheduled ? values.horaAgendamento : '',
         itens: cartItems,
@@ -189,6 +220,7 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
         rua: values.rua,
         numero: values.numero,
         complemento: values.complemento,
+        referencia: values.referencia,
         bairroId: values.bairroId,
       })
       clear()
@@ -200,6 +232,7 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
       // O cupom deixou de valer: tira o desconto do resumo
       if (fieldErrors.cupom) setCoupon(null)
       // A API pediu agendamento (a loja acabou de fechar, por exemplo)
+      if (fieldErrors.tipoEntrega) refreshStore()
       if (fieldErrors.dataAgendamento) {
         setValues((current) => ({ ...current, entregaTipo: 'agendada' }))
         refreshStore()
@@ -280,45 +313,105 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
           </div>
         </fieldset>
 
-        <fieldset>
-          <legend>Endereço de entrega</legend>
-          <div className="checkout__fields">
-            <div className="field">
-              <label htmlFor="pedido-rua">Rua</label>
-              <input type="text" autoComplete="address-line1" {...fieldProps('rua')} />
-              {renderError('rua')}
+        {store.retiradaAtiva && (
+          <fieldset>
+            <legend>Como você quer receber?</legend>
+            <div className="pay-options">
+              {neighborhoods.length > 0 && (
+                <label className="pay-option">
+                  <input
+                    type="radio"
+                    name="tipoEntrega"
+                    id="pedido-tipoEntrega"
+                    value="entrega"
+                    checked={!isPickup}
+                    onChange={handleChange}
+                  />
+                  Receber em casa (entrega)
+                </label>
+              )}
+              <label className="pay-option">
+                <input
+                  type="radio"
+                  name="tipoEntrega"
+                  value="retirada"
+                  checked={isPickup}
+                  onChange={handleChange}
+                />
+                Retirar no local (sem taxa)
+              </label>
             </div>
+            {isPickup && (
+              <p className="pickup-address">
+                <strong>Retirar em:</strong> {store.retiradaEndereco}
+                {store.retiradaReferencia && (
+                  <>
+                    <br />
+                    Referência: {store.retiradaReferencia}
+                  </>
+                )}
+              </p>
+            )}
+          </fieldset>
+        )}
+        {errors.tipoEntrega && (
+          <p className="field__error">{errors.tipoEntrega}</p>
+        )}
 
-            <div className="form-row">
+        {!isPickup && (
+          <fieldset>
+            <legend>Endereço de entrega</legend>
+            <div className="checkout__fields">
               <div className="field">
-                <label htmlFor="pedido-numero">Número</label>
-                <input type="text" autoComplete="off" {...fieldProps('numero')} />
-                {renderError('numero')}
+                <label htmlFor="pedido-rua">Rua</label>
+                <input type="text" autoComplete="address-line1" {...fieldProps('rua')} />
+                {renderError('rua')}
+              </div>
+
+              <div className="form-row">
+                <div className="field">
+                  <label htmlFor="pedido-numero">Número</label>
+                  <input type="text" autoComplete="off" {...fieldProps('numero')} />
+                  {renderError('numero')}
+                </div>
+
+                <div className="field">
+                  <label htmlFor="pedido-complemento">Complemento (opcional)</label>
+                  <input type="text" autoComplete="address-line2" {...fieldProps('complemento')} />
+                  {renderError('complemento')}
+                </div>
               </div>
 
               <div className="field">
-                <label htmlFor="pedido-complemento">Complemento (opcional)</label>
-                <input type="text" autoComplete="address-line2" {...fieldProps('complemento')} />
-                {renderError('complemento')}
+                <label htmlFor="pedido-bairroId">Bairro</label>
+                <select {...fieldProps('bairroId')}>
+                  <option value="">Selecione o bairro</option>
+                  {neighborhoods.map((n) => (
+                    <option key={n.id} value={n.id}>
+                      {n.nome} — entrega {formatPrice(n.taxa)}
+                    </option>
+                  ))}
+                </select>
+                {renderError('bairroId')}
+              </div>
+
+              <div className="field">
+                <label htmlFor="pedido-referencia">Ponto de referência</label>
+                <input
+                  type="text"
+                  autoComplete="off"
+                  placeholder="Exemplo: ao lado da padaria"
+                  {...fieldProps('referencia')}
+                />
+                {renderError('referencia')}
               </div>
             </div>
-
-            <div className="field">
-              <label htmlFor="pedido-bairroId">Bairro</label>
-              <select {...fieldProps('bairroId')}>
-                <option value="">Selecione o bairro</option>
-                {neighborhoods.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {n.nome} — entrega {formatPrice(n.taxa)}
-                  </option>
-                ))}
-              </select>
-              {renderError('bairroId')}
-            </div>
-          </div>
-        </fieldset>
+          </fieldset>
+        )}
         <fieldset>
-          <legend>Quando você quer receber?</legend>
+          <legend>
+            {isPickup ? 'Quando você quer retirar?' : 'Quando você quer receber?'}
+          </legend>
           <div className="pay-options">
             <label className="pay-option">
               <input
@@ -354,7 +447,7 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
             <p className="field__hint">
               {status.title}
               {status.detail && ` (${status.detail})`}. Escolha a data e o
-              horário em que quer receber.
+              horário.
             </p>
           )}
 
@@ -464,6 +557,24 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
             ))}
           </div>
           {renderError('pagamento')}
+          {values.pagamento === 'dinheiro' && (
+            <div className="field change-field">
+              <label htmlFor="pedido-trocoPara">
+                Precisa de troco para quanto? (R$)
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="Exemplo: 50,00"
+                {...fieldProps('trocoPara')}
+              />
+              <p className="field__hint">
+                Deixe vazio se não precisar de troco.
+              </p>
+              {renderError('trocoPara')}
+            </div>
+          )}
         </fieldset>
 
         <div className="field">
@@ -481,9 +592,14 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
         <h2 id="resumo-title">Resumo do pedido</h2>
         <ul className="summary__lines">
           {items.map((item) => (
-            <li key={item.productId} className="summary__row">
+            <li key={item.key} className="summary__row">
               <span>
                 {item.quantidade}x {item.nome}
+                {item.escolhas.length > 0 && (
+                  <span className="item-choices">
+                    {describeChoices(item.escolhas)}
+                  </span>
+                )}
               </span>
               <span>{formatPrice(item.preco * item.quantidade)}</span>
             </li>
@@ -501,9 +617,11 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
           </p>
         )}
         <p className="summary__row">
-          <span>Entrega</span>
+          <span>{isPickup ? 'Retirada no local' : 'Entrega'}</span>
           <span>
-            {coupon?.freteGratis
+            {isPickup
+              ? 'Sem taxa'
+              : coupon?.freteGratis
               ? 'Grátis'
               : selected
                 ? formatPrice(fee)
@@ -607,7 +725,7 @@ function CheckoutPage() {
 
   const active = neighborhoods.data.filter((n) => n.ativo)
 
-  if (active.length === 0) {
+  if (active.length === 0 && !store.retiradaAtiva) {
     return (
       <>
         {header}

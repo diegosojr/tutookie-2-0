@@ -2,11 +2,21 @@ import { useCallback } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAsyncData } from '../../hooks/useAsyncData.js'
 import { getMyOrder, getStore } from '../../services/orderService.js'
-import { formatPrice } from '../../utils/format.js'
 import { formatSchedule } from '../../utils/schedule.js'
-import { buildWhatsAppLink, paymentLabel } from '../../utils/whatsapp.js'
-import { statusLabel, statusTagClass, formatDateTime } from '../../utils/orders.js'
+import {
+  buildWhatsAppLink,
+  describeChange,
+  paymentLabel,
+} from '../../utils/whatsapp.js'
+import {
+  formatAddress,
+  formatDateTime,
+  isPickup,
+  statusLabel,
+  statusTagClass,
+} from '../../utils/orders.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
+import OrderLines from '../../components/OrderLines.jsx'
 import OrderTotals from '../../components/OrderTotals.jsx'
 
 function MyOrderDetailPage() {
@@ -45,7 +55,7 @@ function MyOrderDetailPage() {
   }
 
   const item = order.data
-  const address = item.endereco
+  const pickup = isPickup(item)
 
   return (
     <section className="placed" aria-labelledby="pedido-title">
@@ -54,28 +64,19 @@ function MyOrderDetailPage() {
         <p>
           Feito em {formatDateTime(item.criadoEm)} ·{' '}
           <span className={`status-tag ${statusTagClass(item.status)}`}>
-            {statusLabel(item.status)}
+            {statusLabel(item.status, item.tipoEntrega)}
           </span>
         </p>
       </header>
 
       <div className="summary">
         <h2>Itens</h2>
-        <ul className="summary__lines">
-          {item.itens.map((line) => (
-            <li key={line.produtoId} className="summary__row">
-              <span>
-                {line.quantidade}x {line.nome}
-              </span>
-              <span>{formatPrice(line.subtotal)}</span>
-            </li>
-          ))}
-        </ul>
+        <OrderLines items={item.itens} />
         <OrderTotals order={item} />
       </div>
 
       <div className="summary">
-        <h2>Entrega e pagamento</h2>
+        <h2>{pickup ? 'Retirada' : 'Entrega'} e pagamento</h2>
         <dl className="detail-list">
           <div>
             <dt>Quando</dt>
@@ -86,16 +87,26 @@ function MyOrderDetailPage() {
             </dd>
           </div>
           <div>
-            <dt>Endereço</dt>
+            <dt>{pickup ? 'Retirar em' : 'Endereço'}</dt>
             <dd>
-              {address.rua}, {address.numero}
-              {address.complemento ? ` (${address.complemento})` : ''} —{' '}
-              {address.bairro}
+              {pickup
+                ? store.data?.retiradaEndereco || 'Na loja'
+                : formatAddress(item.endereco)}
             </dd>
           </div>
+          {!pickup && item.endereco.referencia && (
+            <div>
+              <dt>Ponto de referência</dt>
+              <dd>{item.endereco.referencia}</dd>
+            </div>
+          )}
           <div>
             <dt>Pagamento</dt>
-            <dd>{paymentLabel(item.pagamento)}</dd>
+            <dd>
+              {paymentLabel(item.pagamento)}
+              {item.pago && ' · Pago'}
+              {describeChange(item) && ` · ${describeChange(item)}`}
+            </dd>
           </div>
           {item.observacao && (
             <div>

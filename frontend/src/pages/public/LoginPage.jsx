@@ -34,6 +34,9 @@ function LoginPage() {
           <Link to="/produtos" className="btn btn--secondary">
             Ver produtos
           </Link>
+          <Link to="/alterar-senha" className="btn btn--secondary">
+            Alterar senha
+          </Link>
           <button type="button" className="btn btn--secondary" onClick={logout}>
             Sair
           </button>

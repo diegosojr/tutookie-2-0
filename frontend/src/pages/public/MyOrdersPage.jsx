@@ -4,7 +4,12 @@ import { useAsyncData } from '../../hooks/useAsyncData.js'
 import { listMyOrders } from '../../services/orderService.js'
 import { formatPrice } from '../../utils/format.js'
 import { formatSchedule } from '../../utils/schedule.js'
-import { statusLabel, statusTagClass, formatDateTime } from '../../utils/orders.js'
+import {
+  deliveryNoun,
+  formatDateTime,
+  statusLabel,
+  statusTagClass,
+} from '../../utils/orders.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 import Pagination from '../../components/Pagination.jsx'
 
@@ -52,7 +57,7 @@ function MyOrdersPage() {
                   </Link>
                 </h2>
                 <span className={`status-tag ${statusTagClass(order.status)}`}>
-                  {statusLabel(order.status)}
+                  {statusLabel(order.status, order.tipoEntrega)}
                 </span>
               </div>
               <p>
@@ -63,7 +68,7 @@ function MyOrdersPage() {
               <p className="summary__note">
                 Feito em {formatDateTime(order.criadoEm)}
                 {order.agendamento &&
-                  ` · Entrega: ${formatSchedule(order.agendamento)}`}
+                  ` · ${deliveryNoun(order)}: ${formatSchedule(order.agendamento)}`}
               </p>
               <p className="order-card__total">{formatPrice(order.total)}</p>
             </li>

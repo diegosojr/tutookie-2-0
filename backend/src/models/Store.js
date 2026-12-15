@@ -18,6 +18,10 @@ const storeSchema = new mongoose.Schema(
     horarios: { type: [daySchema], default: defaultHours },
     // Fecha a loja na hora, sem mexer nos horários da semana
     fechadaTemporariamente: { type: Boolean, default: false },
+    // Retirada no local: só aparece para o cliente quando está ativa
+    retiradaAtiva: { type: Boolean, default: false },
+    retiradaEndereco: { type: String, default: '' },
+    retiradaReferencia: { type: String, default: '' },
   },
   { timestamps: true },
 )

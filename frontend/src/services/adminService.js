@@ -1,4 +1,5 @@
 import { request } from './api.js'
+import { renewToken } from './session.js'
 
 // Chamadas do painel administrativo: bairros, pedidos, cupons e dados da loja.
 // (A lista de bairros e a leitura da loja estão em orderService.js.)
@@ -60,11 +61,38 @@ export async function getOrderById(id) {
   }
 }
 
-export function updateOrderStatus(id, status) {
+// "statusAtual" (opcional): só muda se o pedido ainda estiver nesse status
+export function updateOrderStatus(id, status, statusAtual) {
   return request(`/pedidos/${encodeURIComponent(id)}/status`, {
     method: 'PATCH',
-    body: { status },
+    body: { status, statusAtual },
   })
+}
+
+export function updateOrderPayment(id, pago) {
+  return request(`/pedidos/${encodeURIComponent(id)}/pagamento`, {
+    method: 'PATCH',
+    body: { pago },
+  })
+}
+
+// Pedidos esperando resposta e a fila de impressão: { total, novos, impressao }
+export async function getOrderAlerts() {
+  const { token, ...alerts } = await request('/pedidos/alertas')
+  if (token) renewToken(token)
+  return alerts
+}
+
+// Tira o pedido da fila de impressão. Devolve null se outro computador já pegou.
+export async function takeFromPrintQueue(id) {
+  try {
+    return await request(`/pedidos/${encodeURIComponent(id)}/imprimir`, {
+      method: 'POST',
+    })
+  } catch (error) {
+    if (error.status === 409 || error.status === 404) return null
+    throw error
+  }
 }
 
 // Quantos pedidos estão com status "novo" (indicador do Dashboard)
@@ -103,13 +131,16 @@ export function deleteCoupon(id) {
   return request(`/cupons/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
-// Todos os produtos, sem as imagens (para escolher onde o cupom vale)
-export async function listAllProducts() {
+// Todos os produtos, sem as imagens (para as listas de escolha do painel).
+// tipo: 'simples' deixa os combos de fora.
+export async function listAllProducts(tipo = '') {
   const products = []
   let page = 1
   let totalPages = 1
   while (page <= totalPages) {
-    const result = await request(`/produtos?resumo=1&limite=50&pagina=${page}`)
+    const result = await request(
+      `/produtos${buildQuery({ resumo: 1, limite: 50, pagina: page, tipo })}`,
+    )
     products.push(...result.data)
     totalPages = result.totalPages
     page += 1

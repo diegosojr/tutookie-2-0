@@ -3,7 +3,7 @@ import Product from '../models/Product.js'
 import Category from '../models/Category.js'
 import { httpError } from '../utils/httpError.js'
 import { assertValidId } from '../utils/validateId.js'
-import { toProduct } from '../utils/serializers.js'
+import { toComboOption, toProduct } from '../utils/serializers.js'
 import { normalizeText, escapeRegex } from '../utils/text.js'
 
 const COLLATION = { locale: 'pt', strength: 1 }
@@ -27,6 +27,10 @@ function buildFilter(query) {
     }
     filter.categoria = query.categoria
   }
+
+  // Combos têm uma tela só deles no painel
+  if (query.tipo === 'combo') filter.combo = { $ne: null }
+  if (query.tipo === 'simples') filter.combo = null
 
   if (query.disponivel === 'sim') filter.disponivel = true
   if (query.disponivel === 'nao') filter.disponivel = false
@@ -71,6 +75,46 @@ function pickFields(body = {}) {
   return data
 }
 
+// Regras do combo vindas do painel. Devolve null para produto comum.
+async function parseCombo(body, productId) {
+  if (body === null || typeof body !== 'object') return null
+  const errors = {}
+
+  const quantidade = Number(body.quantidade)
+  if (!Number.isInteger(quantidade) || quantidade < 2 || quantidade > 100)
+    errors.comboQuantidade = 'Informe quantos itens o cliente escolhe, de 2 a 100.'
+
+  const maxPorSabor = Number(body.maxPorSabor || 0)
+  if (!Number.isInteger(maxPorSabor) || maxPorSabor < 0 || maxPorSabor > 100)
+    errors.comboMaxPorSabor = 'Digite um número inteiro, ou deixe vazio.'
+
+  const ids = (Array.isArray(body.produtos) ? body.produtos : []).filter(
+    (id) =>
+      typeof id === 'string' &&
+      mongoose.isObjectIdOrHexString(id) &&
+      id !== String(productId),
+  )
+  // Um combo não pode ter outro combo dentro
+  const produtos = await Product.find({ _id: { $in: ids }, combo: null }).distinct('_id')
+
+  if (produtos.length === 0) {
+    errors.comboProdutos = 'Marque os produtos que o cliente pode escolher.'
+  } else if (
+    !errors.comboQuantidade &&
+    !errors.comboMaxPorSabor &&
+    maxPorSabor > 0 &&
+    produtos.length * maxPorSabor < quantidade
+  ) {
+    const needed = Math.ceil(quantidade / maxPorSabor)
+    errors.comboProdutos = `Com no máximo ${maxPorSabor} do mesmo sabor, marque pelo menos ${needed} produtos.`
+  }
+
+  if (Object.keys(errors).length > 0) {
+    throw httpError(400, 'Dados inválidos. Corrija os campos indicados.', errors)
+  }
+  return { quantidade, maxPorSabor, produtos }
+}
+
 // A categoria informada precisa existir (senão, erro 400).
 async function ensureCategoryExists(categoriaId) {
   if (categoriaId === undefined || categoriaId === null || categoriaId === '') {
@@ -104,7 +148,7 @@ async function ensureUniqueName(nome, ignoreId) {
   }
 }
 
-// GET /api/produtos?q=&categoria=&promo=1&disponivel=&destaque=&pagina=&limite=
+// GET /api/produtos?q=&categoria=&promo=1&disponivel=&tipo=&destaque=&pagina=&limite=
 export async function listProducts(req, res) {
   const filter = buildFilter(req.query)
 
@@ -146,7 +190,17 @@ export async function getProduct(req, res) {
   )
   if (!product) throw httpError(404, NOT_FOUND)
 
-  res.json(toProduct(product))
+  const data = toProduct(product)
+  if (product.combo) {
+    // Sabores que o cliente pode escolher agora, com a foto de cada produto
+    const options = await Product.find({
+      _id: { $in: product.combo.produtos },
+      disponivel: true,
+      combo: null,
+    }).sort({ nome: 1 })
+    data.combo.opcoes = options.map(toComboOption)
+  }
+  res.json(data)
 }
 
 // POST /api/produtos (somente admin)
@@ -154,6 +208,7 @@ export async function createProduct(req, res) {
   const data = pickFields(req.body)
   await ensureCategoryExists(data.categoria)
   await ensureUniqueName(data.nome)
+  if (req.body?.combo) data.combo = await parseCombo(req.body.combo)
 
   const product = await Product.create(data)
   await product.populate('categoria', 'nome')
@@ -170,6 +225,9 @@ export async function updateProduct(req, res) {
   const data = pickFields(req.body)
   if (data.categoria !== undefined) await ensureCategoryExists(data.categoria)
   if (data.nome !== undefined) await ensureUniqueName(data.nome, product._id)
+  if (req.body?.combo !== undefined) {
+    data.combo = await parseCombo(req.body.combo, product._id)
+  }
 
   product.set(data)
   await product.save()

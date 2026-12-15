@@ -36,7 +36,21 @@ export function toProduct(product) {
     disponivel: p.disponivel,
     porEncomenda: p.porEncomenda ?? false,
     antecedenciaHoras: p.antecedenciaHoras ?? 0,
+    combo: p.combo
+      ? {
+          quantidade: p.combo.quantidade,
+          maxPorSabor: p.combo.maxPorSabor ?? 0,
+          produtos: (p.combo.produtos ?? []).map(String),
+        }
+      : null,
   }
+}
+
+// Sabor que pode ser escolhido em um combo
+export function toComboOption(product) {
+  const { id, nome, descricao, imagem, porEncomenda, antecedenciaHoras } =
+    toProduct(product)
+  return { id, nome, descricao, imagem, porEncomenda, antecedenciaHoras }
 }
 
 export function toNeighborhood(neighborhood) {
@@ -52,6 +66,9 @@ export function toStore(store) {
     pixNome: s.pixNome ?? '',
     horarios: s.horarios.map(({ aberto, abre, fecha }) => ({ aberto, abre, fecha })),
     fechadaTemporariamente: s.fechadaTemporariamente ?? false,
+    retiradaAtiva: s.retiradaAtiva ?? false,
+    retiradaEndereco: s.retiradaEndereco ?? '',
+    retiradaReferencia: s.retiradaReferencia ?? '',
   }
 }
 
@@ -87,11 +104,13 @@ export function toOrder(order) {
       nome: o.cliente?.nome ?? '',
       telefone: o.cliente?.telefone ?? '',
     },
+    tipoEntrega: o.tipoEntrega ?? 'entrega',
     endereco: {
       rua: o.endereco?.rua ?? '',
       numero: o.endereco?.numero ?? '',
       bairro: o.endereco?.bairro ?? '',
       complemento: o.endereco?.complemento ?? '',
+      referencia: o.endereco?.referencia ?? '',
     },
     itens: (o.itens ?? []).map((item) => ({
       produtoId: String(item.produto),
@@ -99,6 +118,11 @@ export function toOrder(order) {
       precoUnitario: item.precoUnitario,
       quantidade: item.quantidade,
       subtotal: item.subtotal,
+      escolhas: (item.escolhas ?? []).map((choice) => ({
+        produtoId: String(choice.produto),
+        nome: choice.nome,
+        quantidade: choice.quantidade,
+      })),
     })),
     subtotal: o.subtotal,
     cupom: o.cupom ? { codigo: o.cupom.codigo, tipo: o.cupom.tipo } : null,
@@ -106,6 +130,8 @@ export function toOrder(order) {
     taxaEntrega: o.taxaEntrega,
     total: o.total,
     pagamento: o.pagamento,
+    pago: o.pago ?? false,
+    trocoPara: o.trocoPara ?? null,
     status: o.status,
     observacao: o.observacao ?? '',
     agendamento: o.agendamento ?? null,

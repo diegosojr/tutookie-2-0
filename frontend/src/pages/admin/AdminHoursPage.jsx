@@ -120,7 +120,7 @@ function HoursForm({ initial }) {
         Copiar a segunda-feira para todos os dias
       </button>
       <p className="field__hint">
-        Para fechar à meia-noite, use 00:00. As entregas agendadas seguem estes
+        Para fechar no fim do dia, use 00:00. As entregas agendadas seguem estes
         horários.
       </p>
 

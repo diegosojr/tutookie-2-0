@@ -12,7 +12,27 @@ export const STATUS_OPTIONS = Object.entries(STATUS_LABELS).map(
   ([value, label]) => ({ value, label }),
 )
 
-export const statusLabel = (status) => STATUS_LABELS[status] ?? status
+export const isPickup = (order) => order.tipoEntrega === 'retirada'
+
+const PICKUP_LABELS = {
+  saiu_para_entrega: 'Pronto para retirada',
+  entregue: 'Retirado',
+}
+
+// Na retirada, "Saiu para entrega" vira "Pronto para retirada"
+export function statusLabel(status, tipoEntrega) {
+  const pickup = tipoEntrega === 'retirada' && PICKUP_LABELS[status]
+  return pickup || (STATUS_LABELS[status] ?? status)
+}
+
+// "Rua A, 10 (apto 2) — Centro"
+export function formatAddress(address) {
+  const complement = address.complemento ? ` (${address.complemento})` : ''
+  return `${address.rua}, ${address.numero}${complement} — ${address.bairro}`
+}
+
+// "Entrega agendada para: ..." ou "Retirada: o quanto antes"
+export const deliveryNoun = (order) => (isPickup(order) ? 'Retirada' : 'Entrega')
 
 export function statusTagClass(status) {
   if (status === 'novo') return 'status-tag--new'

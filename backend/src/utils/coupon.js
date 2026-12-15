@@ -7,7 +7,7 @@ const formatPrice = (value) => `R$ ${money(value).toFixed(2).replace('.', ',')}`
 
 // Confere se o cupom vale para estes itens e calcula o desconto.
 // Devolve { error } ou { desconto, freteGratis }.
-export function evaluateCoupon(coupon, { lines, subtotal }) {
+export function evaluateCoupon(coupon, { lines, subtotal }, tipoEntrega) {
   if (!coupon || !coupon.ativo) return { error: 'Cupom inválido.' }
 
   if (coupon.validoAte && toLocal().dateText > coupon.validoAte) {
@@ -22,7 +22,12 @@ export function evaluateCoupon(coupon, { lines, subtotal }) {
     }
   }
 
-  if (coupon.tipo === 'frete_gratis') return { desconto: 0, freteGratis: true }
+  if (coupon.tipo === 'frete_gratis') {
+    if (tipoEntrega === 'retirada') {
+      return { error: 'Este cupom é de frete grátis e não vale para retirada.' }
+    }
+    return { desconto: 0, freteGratis: true }
+  }
 
   // Soma só os itens em que o cupom vale
   const byCategory = coupon.escopo === 'categorias'

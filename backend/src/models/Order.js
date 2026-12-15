@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 
 export const PAYMENTS = ['pix', 'cartao', 'dinheiro']
+export const DELIVERY_TYPES = ['entrega', 'retirada']
 export const STATUSES = [
   'novo',
   'confirmado',
@@ -9,6 +10,16 @@ export const STATUSES = [
   'entregue',
   'cancelado',
 ]
+
+// Sabores escolhidos em um combo (quantidade por combo)
+const choiceSchema = new mongoose.Schema(
+  {
+    produto: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
+    nome: String,
+    quantidade: Number,
+  },
+  { _id: false },
+)
 
 // Cada item guarda o nome e o preço do momento da compra
 // (se o produto mudar de preço depois, o pedido não muda).
@@ -19,6 +30,7 @@ const itemSchema = new mongoose.Schema(
     precoUnitario: { type: Number, required: true },
     quantidade: { type: Number, required: true },
     subtotal: { type: Number, required: true },
+    escolhas: { type: [choiceSchema], default: [] },
   },
   { _id: false },
 )
@@ -43,11 +55,14 @@ const orderSchema = new mongoose.Schema(
       nome: { type: String, required: true },
       telefone: { type: String, required: true },
     },
+    tipoEntrega: { type: String, enum: DELIVERY_TYPES, default: 'entrega' },
+    // Vazio quando o cliente retira no local (o controller exige na entrega)
     endereco: {
-      rua: { type: String, required: true },
-      numero: { type: String, required: true },
-      bairro: { type: String, required: true },
+      rua: { type: String, default: '' },
+      numero: { type: String, default: '' },
+      bairro: { type: String, default: '' },
       complemento: { type: String, default: '' },
+      referencia: { type: String, default: '' },
     },
     itens: { type: [itemSchema], required: true },
     subtotal: { type: Number, required: true },
@@ -58,7 +73,13 @@ const orderSchema = new mongoose.Schema(
     taxaEntrega: { type: Number, required: true },
     total: { type: Number, required: true },
     pagamento: { type: String, enum: PAYMENTS, required: true },
+    pago: { type: Boolean, default: false },
+    // Dinheiro: valor que o cliente vai entregar (vazio = não precisa de troco)
+    trocoPara: { type: Number, default: null },
     status: { type: String, enum: STATUSES, default: 'novo' },
+    // Pedido aceito esperando o computador da impressora imprimir
+    naFilaDeImpressao: { type: Boolean, default: false },
+    aceitoEm: { type: Date, default: null },
     observacao: { type: String, default: '' },
     // Entrega agendada (vazio = o quanto antes)
     agendamento: { type: Date, default: null },
@@ -70,5 +91,11 @@ const orderSchema = new mongoose.Schema(
 orderSchema.index({ usuario: 1, numero: -1 })
 orderSchema.index({ createdAt: -1 })
 orderSchema.index({ agendamento: 1 })
+orderSchema.index({ 'cliente.telefone': 1 })
+orderSchema.index({ status: 1 })
+orderSchema.index(
+  { naFilaDeImpressao: 1 },
+  { partialFilterExpression: { naFilaDeImpressao: true } },
+)
 
 export default mongoose.model('Order', orderSchema)

@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { useCart } from '../../hooks/useCart.js'
 import { formatPrice } from '../../utils/format.js'
+import { describeChoices } from '../../utils/product.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 import { formatLead } from '../../utils/schedule.js'
 
@@ -47,10 +48,13 @@ function CartPage() {
       <div className="cart-layout">
         <ul className="cart-list">
           {items.map((item) => (
-            <li key={item.productId} className="cart-item">
+            <li key={item.key} className="cart-item">
               <p className="cart-item__name">
                 <Link to={`/produto/${item.productId}`}>{item.nome}</Link>
               </p>
+              {item.escolhas.length > 0 && (
+                <p className="item-choices">{describeChoices(item.escolhas)}</p>
+              )}
 
               <div className="cart-item__row">
                 <div className="qty">
@@ -58,7 +62,7 @@ function CartPage() {
                     type="button"
                     className="qty__btn"
                     aria-label={`Diminuir a quantidade de ${item.nome}`}
-                    onClick={() => setQuantity(item.productId, item.quantidade - 1)}
+                    onClick={() => setQuantity(item.key, item.quantidade - 1)}
                     disabled={item.quantidade <= 1}
                   >
                     −
@@ -71,7 +75,7 @@ function CartPage() {
                     type="button"
                     className="qty__btn"
                     aria-label={`Aumentar a quantidade de ${item.nome}`}
-                    onClick={() => setQuantity(item.productId, item.quantidade + 1)}
+                    onClick={() => setQuantity(item.key, item.quantidade + 1)}
                     disabled={item.quantidade >= maxQuantity}
                   >
                     +
@@ -87,7 +91,7 @@ function CartPage() {
               <button
                 type="button"
                 className="link-button"
-                onClick={() => removeItem(item.productId)}
+                onClick={() => removeItem(item.key)}
                 aria-label={`Remover ${item.nome} do carrinho`}
               >
                 Remover

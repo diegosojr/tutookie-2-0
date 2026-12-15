@@ -21,6 +21,11 @@ export function saveSession(token, user) {
   localStorage.setItem(USER_KEY, JSON.stringify(user))
 }
 
+// Troca só o token (o login do painel é renovado pela API)
+export function renewToken(token) {
+  if (getToken()) localStorage.setItem(TOKEN_KEY, token)
+}
+
 export function clearSession() {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(USER_KEY)

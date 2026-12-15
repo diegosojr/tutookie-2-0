@@ -11,6 +11,48 @@ function hasPromotion(product) {
   return promo > 0 && promo < Number(product.preco)
 }
 
+const COMBO_CHANGED = 'Atualize o carrinho e monte o combo de novo.'
+
+// Confere os sabores de um combo. Devolve { choices } ou { error }.
+function readChoices(value) {
+  if (value === undefined || value === null) return { choices: new Map() }
+  if (!Array.isArray(value) || value.length > 100) return { error: true }
+  const choices = new Map()
+  for (const choice of value) {
+    const quantity = Number(choice?.quantidade)
+    if (!isId(choice?.produtoId) || !Number.isInteger(quantity) || quantity < 1) {
+      return { error: true }
+    }
+    choices.set(choice.produtoId, (choices.get(choice.produtoId) ?? 0) + quantity)
+  }
+  return { choices }
+}
+
+// Confere se os sabores respeitam as regras do combo cadastradas no painel
+function checkCombo(product, choices, byId) {
+  const { quantidade, maxPorSabor, produtos } = product.combo
+  const allowed = new Set(produtos.map(String))
+  let total = 0
+
+  for (const [id, quantity] of choices) {
+    const option = byId.get(id)
+    if (!allowed.has(id) || !option || option.combo) {
+      return `Um sabor escolhido não faz mais parte do "${product.nome}". ${COMBO_CHANGED}`
+    }
+    if (!option.disponivel) {
+      return `O sabor "${option.nome}" não está disponível. ${COMBO_CHANGED}`
+    }
+    if (maxPorSabor > 0 && quantity > maxPorSabor) {
+      return `No "${product.nome}", escolha no máximo ${maxPorSabor} do mesmo sabor. ${COMBO_CHANGED}`
+    }
+    total += quantity
+  }
+  if (total !== quantidade) {
+    return `Escolha exatamente ${quantidade} itens no "${product.nome}". ${COMBO_CHANGED}`
+  }
+  return null
+}
+
 // Transforma os itens enviados pelo site em linhas do pedido, com os preços
 // do banco. Devolve { error } se houver problema em algum item.
 export async function buildLines(itens) {
@@ -21,7 +63,8 @@ export async function buildLines(itens) {
     return { error: 'O pedido pode ter no máximo 30 produtos diferentes.' }
   }
 
-  // Junta repetidos e confere quantidades
+  // Junta repetidos e confere quantidades. Combos com sabores diferentes
+  // ficam em linhas separadas.
   const wanted = new Map()
   for (const item of itens) {
     const quantity = Number(item?.quantidade)
@@ -33,22 +76,40 @@ export async function buildLines(itens) {
     ) {
       return { error: 'Há um item inválido no carrinho (quantidade de 1 a 50).' }
     }
-    wanted.set(
+    const { choices, error } = readChoices(item.escolhas)
+    if (error) return { error: 'Há um combo inválido no carrinho.' }
+
+    const key = [
       item.produtoId,
-      Math.min((wanted.get(item.produtoId) ?? 0) + quantity, 50),
-    )
+      ...[...choices].map(([id, amount]) => `${id}:${amount}`).sort(),
+    ].join('|')
+    const previous = wanted.get(key)?.quantity ?? 0
+    wanted.set(key, {
+      productId: item.produtoId,
+      choices,
+      quantity: Math.min(previous + quantity, 50),
+    })
   }
 
-  const products = await Product.find({ _id: { $in: [...wanted.keys()] } }).select(
-    '-imagem',
-  )
+  const ids = new Set()
+  for (const { productId, choices } of wanted.values()) {
+    ids.add(productId)
+    for (const id of choices.keys()) ids.add(id)
+  }
+  const products = await Product.find({ _id: { $in: [...ids] } }).select('-imagem')
   const byId = new Map(products.map((product) => [String(product._id), product]))
 
   const lines = []
   let mustSchedule = false // algum produto é sob encomenda?
   let leadHours = 0 // maior antecedência exigida no carrinho
 
-  for (const [productId, quantity] of wanted) {
+  function requireLead(product) {
+    if (!product.porEncomenda) return
+    mustSchedule = true
+    leadHours = Math.max(leadHours, Number(product.antecedenciaHoras) || 0)
+  }
+
+  for (const { productId, choices, quantity } of wanted.values()) {
     const product = byId.get(productId)
     if (!product) {
       return {
@@ -58,10 +119,16 @@ export async function buildLines(itens) {
     if (!product.disponivel) {
       return { error: `O produto "${product.nome}" não está disponível no momento.` }
     }
-    if (product.porEncomenda) {
-      mustSchedule = true
-      leadHours = Math.max(leadHours, Number(product.antecedenciaHoras) || 0)
+    if (product.combo) {
+      const error = checkCombo(product, choices, byId)
+      if (error) return { error }
     }
+    const chosen = product.combo
+      ? [...choices].map(([id, amount]) => ({ option: byId.get(id), amount }))
+      : []
+
+    requireLead(product)
+    for (const { option } of chosen) requireLead(option)
 
     const unit = money(
       hasPromotion(product) ? product.precoPromocional : product.preco,
@@ -73,6 +140,11 @@ export async function buildLines(itens) {
       precoUnitario: unit,
       quantidade: quantity,
       subtotal: money(unit * quantity),
+      escolhas: chosen.map(({ option, amount }) => ({
+        produto: option._id,
+        nome: option.nome,
+        quantidade: amount,
+      })),
     })
   }
 

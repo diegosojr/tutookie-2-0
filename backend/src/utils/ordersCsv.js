@@ -4,13 +4,13 @@ const STATUS_LABELS = {
   novo: 'Novo',
   confirmado: 'Confirmado',
   em_preparo: 'Em preparo',
-  saiu_para_entrega: 'Saiu para entrega',
+  saiu_para_entrega: 'Saiu para entrega / pronto para retirada',
   entregue: 'Entregue',
   cancelado: 'Cancelado',
 }
 const PAYMENT_LABELS = {
   pix: 'Pix',
-  cartao: 'Cartão de crédito',
+  cartao: 'Cartão',
   dinheiro: 'Dinheiro',
 }
 
@@ -34,6 +34,12 @@ function cell(value) {
   return /[;"]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
+function describeItem(item) {
+  const choices = (item.escolhas ?? []).map((c) => `${c.quantidade}x ${c.nome}`)
+  const details = choices.length > 0 ? ` (${choices.join(', ')})` : ''
+  return `${item.quantidade}x ${item.nome}${details}`
+}
+
 const COLUMNS = [
   ['Pedido', (o) => o.numero],
   ['Data do pedido', (o) => dateTime(o.createdAt)],
@@ -41,13 +47,20 @@ const COLUMNS = [
   ['Status', (o) => STATUS_LABELS[o.status] ?? o.status],
   ['Cliente', (o) => o.cliente.nome],
   ['Telefone', (o) => o.cliente.telefone],
+  ['Tipo', (o) => (o.tipoEntrega === 'retirada' ? 'Retirada no local' : 'Entrega')],
   [
     'Endereço',
-    (o) => `${o.endereco.rua}, ${o.endereco.numero} ${o.endereco.complemento ?? ''}`,
+    (o) =>
+      o.tipoEntrega === 'retirada'
+        ? ''
+        : `${o.endereco.rua}, ${o.endereco.numero} ${o.endereco.complemento ?? ''}`,
   ],
-  ['Bairro', (o) => o.endereco.bairro],
-  ['Itens', (o) => o.itens.map((i) => `${i.quantidade}x ${i.nome}`).join(', ')],
+  ['Referência', (o) => o.endereco?.referencia],
+  ['Bairro', (o) => o.endereco?.bairro],
+  ['Itens', (o) => o.itens.map(describeItem).join(', ')],
   ['Pagamento', (o) => PAYMENT_LABELS[o.pagamento] ?? o.pagamento],
+  ['Pago', (o) => (o.pago ? 'Sim' : 'Não')],
+  ['Troco para', (o) => (o.trocoPara ? price(o.trocoPara) : '')],
   ['Subtotal', (o) => price(o.subtotal)],
   ['Cupom', (o) => o.cupom?.codigo],
   ['Desconto', (o) => price(o.desconto)],

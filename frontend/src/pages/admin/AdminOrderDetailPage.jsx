@@ -1,17 +1,26 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAsyncData } from '../../hooks/useAsyncData.js'
-import { getOrderById, updateOrderStatus } from '../../services/adminService.js'
+import { useStore } from '../../hooks/useStore.js'
+import {
+  getOrderById,
+  updateOrderPayment,
+  updateOrderStatus,
+} from '../../services/adminService.js'
+import { notifyOrdersChanged, onOrdersChanged } from '../../utils/ordersEvents.js'
+import { printOrder } from '../../utils/printer.js'
+import { describeChoices } from '../../utils/product.js'
 import { formatPrice } from '../../utils/format.js'
 import {
   STATUS_OPTIONS,
+  isPickup,
   statusLabel,
   statusTagClass,
   formatDateTime,
   formatPhone,
   whatsappToCustomer,
 } from '../../utils/orders.js'
-import { paymentLabel } from '../../utils/whatsapp.js'
+import { describeChange, paymentLabel } from '../../utils/whatsapp.js'
 import { formatSchedule } from '../../utils/schedule.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 import OrderTotals from '../../components/OrderTotals.jsx'
@@ -20,6 +29,11 @@ function AdminOrderDetailPage() {
   const { id } = useParams()
   const fetchOrder = useCallback(() => getOrderById(id), [id])
   const order = useAsyncData(fetchOrder)
+  const { images } = useStore()
+
+  // O pedido pode ser respondido pelo aviso, com esta tela aberta
+  const { reload } = order
+  useEffect(() => onOrdersChanged(reload), [reload])
 
   // Status escolhido na lista (vazio = o mesmo do pedido)
   const [selected, setSelected] = useState(null)
@@ -57,21 +71,38 @@ function AdminOrderDetailPage() {
 
   const item = order.data
   const address = item.endereco
+  const pickup = isPickup(item)
   const currentStatus = selected ?? item.status
 
-  async function handleSave() {
+  async function run(action, successText) {
     setSaving(true)
     setMessage(null)
     try {
-      await updateOrderStatus(item.id, currentStatus)
-      setMessage({ type: 'success', text: 'Status atualizado.' })
-      setSelected(null)
-      order.reload()
+      await action()
+      if (successText) setMessage({ type: 'success', text: successText })
     } catch (error) {
       setMessage({ type: 'error', text: error.message })
     } finally {
       setSaving(false)
     }
+  }
+
+  function handleSave() {
+    return run(async () => {
+      await updateOrderStatus(item.id, currentStatus, item.status)
+      setSelected(null)
+      notifyOrdersChanged()
+    }, 'Status atualizado.')
+  }
+
+  function handlePayment() {
+    return run(
+      async () => {
+        await updateOrderPayment(item.id, !item.pago)
+        notifyOrdersChanged()
+      },
+      item.pago ? 'Pedido marcado como a pagar.' : 'Pedido marcado como pago.',
+    )
   }
 
   const contactLink = whatsappToCustomer(
@@ -83,15 +114,25 @@ function AdminOrderDetailPage() {
     <>
       <div className="page-actions">
         <h1>Pedido nº {item.numero}</h1>
-        <Link to="/admin/pedidos" className="btn btn--secondary">
-          Voltar aos pedidos
-        </Link>
+        <div className="form-actions">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => run(() => printOrder(item, images.logo))}
+            disabled={saving}
+          >
+            Imprimir
+          </button>
+          <Link to="/admin/pedidos" className="btn btn--secondary">
+            Voltar aos pedidos
+          </Link>
+        </div>
       </div>
 
       <p>
         Feito em {formatDateTime(item.criadoEm)} ·{' '}
         <span className={`status-tag ${statusTagClass(item.status)}`}>
-          {statusLabel(item.status)}
+          {statusLabel(item.status, item.tipoEntrega)}
         </span>
       </p>
 
@@ -107,7 +148,7 @@ function AdminOrderDetailPage() {
             >
               {STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {statusLabel(option.value, item.tipoEntrega)}
                 </option>
               ))}
             </select>
@@ -143,6 +184,10 @@ function AdminOrderDetailPage() {
               <dt>Telefone</dt>
               <dd>{formatPhone(item.cliente.telefone)}</dd>
             </div>
+            <div>
+              <dt>Pedidos na loja</dt>
+              <dd>{item.pedidosDoCliente}</dd>
+            </div>
           </dl>
           <a
             className="btn btn--secondary btn--small"
@@ -155,19 +200,27 @@ function AdminOrderDetailPage() {
         </section>
 
         <section className="detail-card" aria-labelledby="entrega-title">
-          <h2 id="entrega-title">Entrega</h2>
+          <h2 id="entrega-title">{pickup ? 'Retirada no local' : 'Entrega'}</h2>
           <dl className="detail-list">
-            <div>
-              <dt>Endereço</dt>
-              <dd>
-                {address.rua}, {address.numero}
-                {address.complemento ? ` (${address.complemento})` : ''}
-              </dd>
-            </div>
-            <div>
-              <dt>Bairro</dt>
-              <dd>{address.bairro}</dd>
-            </div>
+            {!pickup && (
+              <>
+                <div>
+                  <dt>Endereço</dt>
+                  <dd>
+                    {address.rua}, {address.numero}
+                    {address.complemento ? ` (${address.complemento})` : ''}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Bairro</dt>
+                  <dd>{address.bairro}</dd>
+                </div>
+                <div>
+                  <dt>Ponto de referência</dt>
+                  <dd>{address.referencia || 'Não informado'}</dd>
+                </div>
+              </>
+            )}
             <div>
               <dt>Quando</dt>
               <dd>
@@ -178,7 +231,16 @@ function AdminOrderDetailPage() {
             </div>
             <div>
               <dt>Pagamento</dt>
-              <dd>{paymentLabel(item.pagamento)}</dd>
+              <dd>
+                {paymentLabel(item.pagamento)} ·{' '}
+                {item.pago ? 'Pago' : 'A pagar'}
+                {describeChange(item) && (
+                  <>
+                    <br />
+                    {describeChange(item)}
+                  </>
+                )}
+              </dd>
             </div>
             {item.observacao && (
               <div>
@@ -187,6 +249,14 @@ function AdminOrderDetailPage() {
               </div>
             )}
           </dl>
+          <button
+            type="button"
+            className="btn btn--secondary btn--small"
+            onClick={handlePayment}
+            disabled={saving}
+          >
+            {item.pago ? 'Marcar como a pagar' : 'Marcar como pago'}
+          </button>
         </section>
       </div>
 
@@ -204,10 +274,15 @@ function AdminOrderDetailPage() {
               </tr>
             </thead>
             <tbody>
-              {item.itens.map((line) => (
-                <tr key={line.produtoId}>
+              {item.itens.map((line, index) => (
+                <tr key={`${line.produtoId}-${index}`}>
                   <th scope="row" className="admin-table__name">
                     {line.nome}
+                    {line.escolhas.length > 0 && (
+                      <span className="item-choices">
+                        {describeChoices(line.escolhas)}
+                      </span>
+                    )}
                   </th>
                   <td>{line.quantidade}</td>
                   <td>{formatPrice(line.precoUnitario)}</td>

@@ -4,22 +4,28 @@ import { getStore } from '../../services/orderService.js'
 import { updateStore } from '../../services/adminService.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 
-const FIELD_ORDER = ['whatsapp', 'pixChave', 'pixNome']
+const FIELD_ORDER = ['whatsapp', 'pixChave', 'pixNome', 'retiradaEndereco', 'retiradaReferencia']
+
+const readValues = (store) => ({
+  whatsapp: store.whatsapp ?? '',
+  pixChave: store.pixChave ?? '',
+  pixNome: store.pixNome ?? '',
+  retiradaAtiva: store.retiradaAtiva ?? false,
+  retiradaEndereco: store.retiradaEndereco ?? '',
+  retiradaReferencia: store.retiradaReferencia ?? '',
+})
 
 // As regras (WhatsApp com DDD, tamanhos) vêm da API.
 function StoreForm({ store }) {
-  const [values, setValues] = useState({
-    whatsapp: store.whatsapp ?? '',
-    pixChave: store.pixChave ?? '',
-    pixNome: store.pixNome ?? '',
-  })
+  const [values, setValues] = useState(() => readValues(store))
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState('')
   const [success, setSuccess] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   function handleChange(event) {
-    const { name, value } = event.target
+    const { name, type, checked } = event.target
+    const value = type === 'checkbox' ? checked : event.target.value
     setValues((current) => ({ ...current, [name]: value }))
     setErrors((current) => ({ ...current, [name]: undefined }))
     setSubmitError('')
@@ -34,12 +40,7 @@ function StoreForm({ store }) {
     setSubmitting(true)
 
     try {
-      const saved = await updateStore(values)
-      setValues({
-        whatsapp: saved.whatsapp,
-        pixChave: saved.pixChave,
-        pixNome: saved.pixNome,
-      })
+      setValues(readValues(await updateStore(values)))
       setSuccess('Dados da loja salvos.')
     } catch (error) {
       const fieldErrors = error.errors ?? {}
@@ -126,6 +127,62 @@ function StoreForm({ store }) {
         )}
       </div>
 
+      <div className="field field--check">
+        <input
+          id="loja-retiradaAtiva"
+          name="retiradaAtiva"
+          type="checkbox"
+          checked={values.retiradaAtiva}
+          onChange={handleChange}
+        />
+        <label htmlFor="loja-retiradaAtiva">
+          O cliente pode retirar no local (sem taxa de entrega)
+        </label>
+      </div>
+
+      <div className="field">
+        <label htmlFor="loja-retiradaEndereco">Endereço de retirada</label>
+        <input
+          id="loja-retiradaEndereco"
+          name="retiradaEndereco"
+          type="text"
+          placeholder="Rua, número e bairro"
+          value={values.retiradaEndereco}
+          onChange={handleChange}
+          aria-invalid={errors.retiradaEndereco ? 'true' : undefined}
+          aria-describedby={
+            errors.retiradaEndereco ? 'loja-retiradaEndereco-error' : undefined
+          }
+        />
+        {errors.retiradaEndereco && (
+          <p className="field__error" id="loja-retiradaEndereco-error">
+            {errors.retiradaEndereco}
+          </p>
+        )}
+      </div>
+
+      <div className="field">
+        <label htmlFor="loja-retiradaReferencia">
+          Ponto de referência da retirada (opcional)
+        </label>
+        <input
+          id="loja-retiradaReferencia"
+          name="retiradaReferencia"
+          type="text"
+          value={values.retiradaReferencia}
+          onChange={handleChange}
+          aria-invalid={errors.retiradaReferencia ? 'true' : undefined}
+          aria-describedby={
+            errors.retiradaReferencia ? 'loja-retiradaReferencia-error' : undefined
+          }
+        />
+        {errors.retiradaReferencia && (
+          <p className="field__error" id="loja-retiradaReferencia-error">
+            {errors.retiradaReferencia}
+          </p>
+        )}
+      </div>
+
       <div className="form-actions">
         <button type="submit" className="btn" disabled={submitting}>
           {submitting ? 'Salvando...' : 'Salvar'}
@@ -160,7 +217,7 @@ function AdminStorePage() {
       <h1>Dados da loja</h1>
       <p>
         O WhatsApp recebe os pedidos dos clientes, e a chave Pix aparece no
-        pop-up de pagamento.
+        pop-up de pagamento. Aqui você também configura a retirada no local.
       </p>
       {content}
     </section>

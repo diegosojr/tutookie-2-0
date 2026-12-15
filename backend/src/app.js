@@ -14,6 +14,10 @@ import errorHandler from './middlewares/errorHandler.js'
 
 const app = express()
 
+// Na hospedagem, quantos servidores ficam na frente da API. Sem isso, o limite
+// de tentativas de login não enxerga o endereço verdadeiro de cada visitante.
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY))
+
 // Permite que o frontend (outra porta) chame esta API
 app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173' }))
 

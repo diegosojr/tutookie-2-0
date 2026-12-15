@@ -10,7 +10,9 @@ export default asyncHandler(async (req, res, next) => {
   if (type === 'Bearer' && token) {
     try {
       const payload = jwt.verify(token, process.env.JWT_SECRET)
-      req.user = await User.findById(payload.sub)
+      const user = await User.findById(payload.sub)
+      const current = (payload.versao ?? 0) === (user?.versaoSessao ?? 0)
+      req.user = current ? user : null
     } catch {
       req.user = null // token inválido: segue como visitante
     }

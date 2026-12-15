@@ -107,6 +107,16 @@ const swaggerSpec = {
           categoriaNome: { type: 'string' },
           etiqueta: { type: 'string', enum: ['', 'Novidade', 'Mais pedido', 'Destaque'] },
           disponivel: { type: 'boolean' },
+          combo: {
+            type: 'object',
+            nullable: true,
+            description: 'Só nos combos. No detalhe do produto traz também `opcoes` (sabores)',
+            properties: {
+              quantidade: { type: 'integer', example: 5 },
+              maxPorSabor: { type: 'integer', example: 2, description: '0 = sem limite' },
+              produtos: { type: 'array', items: { type: 'string' } },
+            },
+          },
         },
       },
       ProdutoEntrada: {
@@ -120,6 +130,17 @@ const swaggerSpec = {
           categoriaId: { type: 'string', example: 'COLE-AQUI-O-ID-DA-CATEGORIA' },
           etiqueta: { type: 'string', example: 'Novidade' },
           disponivel: { type: 'boolean', example: true },
+          combo: {
+            type: 'object',
+            nullable: true,
+            example: null,
+            description: 'Envie só para cadastrar um combo; null = produto comum',
+            properties: {
+              quantidade: { type: 'integer', example: 5 },
+              maxPorSabor: { type: 'integer', example: 2, description: '0 = sem limite' },
+              produtos: { type: 'array', items: { type: 'string' } },
+            },
+          },
           imagem: { type: 'string', example: '' },
         },
       },
@@ -185,6 +206,28 @@ const swaggerSpec = {
           200: ok('Login realizado', '#/components/schemas/RespostaAuth'),
           400: erro('Dados inválidos'),
           401: erro('E-mail ou senha incorretos'),
+          429: erro('Muitas tentativas; aguarde 15 minutos'),
+        },
+      },
+    },
+    '/api/auth/senha': {
+      put: {
+        tags: ['Autenticação'],
+        summary: 'Troca a senha e encerra os logins nos outros aparelhos',
+        security: protegido,
+        requestBody: jsonBody({
+          type: 'object',
+          required: ['senhaAtual', 'novaSenha'],
+          properties: {
+            senhaAtual: { type: 'string', example: 'senha-atual' },
+            novaSenha: { type: 'string', example: 'nova-senha-segura' },
+          },
+        }),
+        responses: {
+          200: ok('Senha alterada; use o novo token', '#/components/schemas/RespostaAuth'),
+          400: erro('Dados inválidos ou senha atual incorreta'),
+          401: erro('Sem login'),
+          429: erro('Muitas tentativas; aguarde 15 minutos'),
         },
       },
     },
@@ -281,6 +324,7 @@ const swaggerSpec = {
           queryParam('promo', 'Use 1 para só produtos em promoção', { type: 'string', enum: ['1'] }),
           queryParam('disponivel', 'sim ou nao', { type: 'string', enum: ['sim', 'nao'] }),
           queryParam('destaque', 'Use 1 para só destaques (disponíveis com etiqueta)', { type: 'string', enum: ['1'] }),
+          queryParam('tipo', 'combo ou simples', { type: 'string', enum: ['combo', 'simples'] }),
           queryParam('pagina', 'Número da página (padrão 1)', { type: 'integer' }),
           queryParam('limite', 'Itens por página (padrão 8, máximo 50)', { type: 'integer' }),
         ],

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import Order, { PAYMENTS, STATUSES } from '../models/Order.js'
+import Order, { DELIVERY_TYPES, PAYMENTS, STATUSES } from '../models/Order.js'
 import Coupon from '../models/Coupon.js'
 import Neighborhood from '../models/Neighborhood.js'
 import Store from '../models/Store.js'
@@ -7,12 +7,17 @@ import { nextSequence } from '../models/Counter.js'
 import { httpError } from '../utils/httpError.js'
 import { assertValidId } from '../utils/validateId.js'
 import { toOrder } from '../utils/serializers.js'
+import { signToken } from '../utils/token.js'
 import { isStoreOpen, parseSchedule, MAX_DAYS_AHEAD } from '../utils/schedule.js'
-import { money } from '../utils/number.js'
+import { money, parseDecimal } from '../utils/number.js'
 import { buildLines } from '../utils/orderLines.js'
 import { evaluateCoupon, normalizeCode } from '../utils/coupon.js'
 import { buildOrderFilter } from '../utils/orderFilter.js'
 import { buildOrdersCsv } from '../utils/ordersCsv.js'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+// Um pedido aceito há mais tempo que isso não sai mais sozinho na impressora
+const PRINT_WINDOW_MS = 12 * 60 * 60 * 1000
 
 const text = (value) => String(value ?? '').trim()
 
@@ -33,19 +38,17 @@ export async function createOrder(req, res) {
   else if (telefone.length < 10 || telefone.length > 11)
     errors.telefone = 'Digite um telefone válido com DDD. Exemplo: (83) 99999-9999.'
 
-  const rua = text(body.rua)
-  if (!rua) errors.rua = 'Informe a rua.'
-  else if (rua.length < 3) errors.rua = 'A rua deve ter pelo menos 3 caracteres.'
-  else if (rua.length > 100) errors.rua = 'A rua deve ter no máximo 100 caracteres.'
+  const store = (await Store.findById('loja')) ?? new Store()
 
-  const numero = text(body.numero)
-  if (!numero) errors.numero = 'Informe o número (ou S/N).'
-  else if (numero.length > 10)
-    errors.numero = 'O número deve ter no máximo 10 caracteres.'
-
-  const complemento = text(body.complemento)
-  if (complemento.length > 80)
-    errors.complemento = 'O complemento deve ter no máximo 80 caracteres.'
+  // Entrega (com endereço e taxa) ou retirada no local (sem endereço)
+  const tipoEntrega = body.tipoEntrega ?? 'entrega'
+  const isPickup = tipoEntrega === 'retirada'
+  if (!DELIVERY_TYPES.includes(tipoEntrega)) {
+    errors.tipoEntrega = 'Escolha entrega ou retirada no local.'
+  } else if (isPickup && !store.retiradaAtiva) {
+    errors.tipoEntrega = 'A retirada no local não está disponível. Escolha a entrega.'
+  }
+  const address = isPickup ? { endereco: {}, taxa: 0 } : await readAddress(body, errors)
 
   const observacao = text(body.observacao)
   if (observacao.length > 200)
@@ -55,27 +58,12 @@ export async function createOrder(req, res) {
     errors.pagamento = 'Escolha a forma de pagamento (Pix, cartão ou dinheiro).'
   }
 
-  // Bairro: precisa existir e estar ativo (a taxa vem do cadastro dele)
-  let neighborhood = null
-  if (!body.bairroId) {
-    errors.bairroId = 'Selecione o bairro.'
-  } else if (!mongoose.isObjectIdOrHexString(body.bairroId)) {
-    errors.bairroId = 'Selecione um bairro válido.'
-  } else {
-    neighborhood = await Neighborhood.findById(body.bairroId)
-    if (!neighborhood || !neighborhood.ativo) {
-      neighborhood = null
-      errors.bairroId = 'Não entregamos nesse bairro. Selecione outro.'
-    }
-  }
-
   // Itens: os produtos e os preços vêm do banco
   const cart = await buildLines(body.itens)
   if (cart.error) errors.itens = cart.error
   const leadHours = cart.leadHours ?? 0
 
   // Agendamento: obrigatório com produto sob encomenda ou com a loja fechada
-  const store = (await Store.findById('loja')) ?? new Store()
   const storeOpen = isStoreOpen(store)
   const dataAgendamento = text(body.dataAgendamento)
   const horaAgendamento = text(body.horaAgendamento)
@@ -86,12 +74,12 @@ export async function createOrder(req, res) {
 
     if (!dataAgendamento) {
       errors.dataAgendamento = cart.mustSchedule
-        ? 'Seu carrinho tem produto sob encomenda. Escolha a data da entrega.'
+        ? 'Seu carrinho tem produto sob encomenda. Escolha a data.'
         : storeOpen
-          ? 'Escolha a data da entrega.'
-          : 'A loja está fechada agora. Escolha a data da entrega.'
+          ? 'Escolha a data.'
+          : 'A loja está fechada agora. Escolha a data.'
     } else if (!horaAgendamento) {
-      errors.horaAgendamento = 'Escolha o horário da entrega.'
+      errors.horaAgendamento = 'Escolha o horário.'
     } else {
       const when = parseSchedule(dataAgendamento, horaAgendamento, store.horarios)
       if (when.error) {
@@ -115,8 +103,20 @@ export async function createOrder(req, res) {
   let discount = { desconto: 0, freteGratis: false }
   if (couponCode && !cart.error) {
     coupon = await Coupon.findOne({ codigo: couponCode })
-    discount = evaluateCoupon(coupon, cart)
+    discount = evaluateCoupon(coupon, cart, tipoEntrega)
     if (discount.error) errors.cupom = discount.error
+  }
+
+  const taxaEntrega = discount.freteGratis ? 0 : money(address.taxa)
+  const total = money((cart.subtotal ?? 0) - (discount.desconto ?? 0) + taxaEntrega)
+
+  // Troco: só no dinheiro. Vazio = o cliente não precisa de troco.
+  const trocoPara = body.pagamento === 'dinheiro' ? parseDecimal(body.trocoPara) : null
+  if (trocoPara !== null) {
+    if (!(trocoPara > 0 && trocoPara <= 9999.99))
+      errors.trocoPara = 'Digite um valor válido, como 50,00, ou deixe vazio.'
+    else if (Object.keys(errors).length === 0 && trocoPara < total)
+      errors.trocoPara = `O valor não pode ser menor que o total do pedido (R$ ${total.toFixed(2).replace('.', ',')}).`
   }
 
   if (Object.keys(errors).length > 0) {
@@ -141,15 +141,14 @@ export async function createOrder(req, res) {
     }
   }
 
-  const taxaEntrega = discount.freteGratis ? 0 : money(neighborhood.taxa)
-
   let order
   try {
     order = await Order.create({
       numero: await nextSequence('pedido'),
       usuario: req.user?._id ?? null,
       cliente: { nome, telefone },
-      endereco: { rua, numero, bairro: neighborhood.nome, complemento },
+      tipoEntrega,
+      endereco: address.endereco,
       itens: cart.lines,
       subtotal: cart.subtotal,
       cupom: coupon
@@ -157,8 +156,9 @@ export async function createOrder(req, res) {
         : null,
       desconto: discount.desconto,
       taxaEntrega,
-      total: money(cart.subtotal - discount.desconto + taxaEntrega),
+      total,
       pagamento: body.pagamento,
+      trocoPara,
       agendamento,
       observacao,
     })
@@ -169,6 +169,48 @@ export async function createOrder(req, res) {
   }
 
   res.status(201).json(toOrder(order))
+}
+
+// Confere o endereço de entrega. Os problemas vão para "errors".
+async function readAddress(body, errors) {
+  const rua = text(body.rua)
+  if (!rua) errors.rua = 'Informe a rua.'
+  else if (rua.length < 3) errors.rua = 'A rua deve ter pelo menos 3 caracteres.'
+  else if (rua.length > 100) errors.rua = 'A rua deve ter no máximo 100 caracteres.'
+
+  const numero = text(body.numero)
+  if (!numero) errors.numero = 'Informe o número (ou S/N).'
+  else if (numero.length > 10)
+    errors.numero = 'O número deve ter no máximo 10 caracteres.'
+
+  const complemento = text(body.complemento)
+  if (complemento.length > 80)
+    errors.complemento = 'O complemento deve ter no máximo 80 caracteres.'
+
+  const referencia = text(body.referencia)
+  if (!referencia) errors.referencia = 'Informe um ponto de referência.'
+  else if (referencia.length < 3)
+    errors.referencia = 'A referência deve ter pelo menos 3 caracteres.'
+  else if (referencia.length > 120)
+    errors.referencia = 'A referência deve ter no máximo 120 caracteres.'
+
+  // Bairro: precisa existir e estar ativo (a taxa vem do cadastro dele)
+  let neighborhood = null
+  if (!body.bairroId) {
+    errors.bairroId = 'Selecione o bairro.'
+  } else if (!mongoose.isObjectIdOrHexString(body.bairroId)) {
+    errors.bairroId = 'Selecione um bairro válido.'
+  } else {
+    neighborhood = await Neighborhood.findById(body.bairroId)
+    if (!neighborhood?.ativo) {
+      errors.bairroId = 'Não entregamos nesse bairro. Selecione outro.'
+    }
+  }
+
+  return {
+    endereco: { rua, numero, bairro: neighborhood?.nome ?? '', complemento, referencia },
+    taxa: neighborhood?.taxa ?? 0,
+  }
 }
 
 function changeCouponUses(id, amount) {
@@ -239,8 +281,12 @@ export async function listOrders(req, res) {
     summarize(filter),
     Order.distinct('endereco.bairro'),
   ])
-  bairros.sort((a, b) => a.localeCompare(b, 'pt'))
-  res.json({ ...page, resumo, bairros })
+  res.json({
+    ...page,
+    resumo,
+    // Pedidos de retirada não têm bairro
+    bairros: bairros.filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt')),
+  })
 }
 
 // GET /api/pedidos/exportar (somente admin): mesmos filtros, em planilha CSV
@@ -258,6 +304,72 @@ export async function listMyOrders(req, res) {
   res.json(await paginate(req.query, { usuario: req.user._id }, { numero: -1 }))
 }
 
+// Junta ao pedido quantas compras o cliente já fez na loja (aparece no cupom
+// impresso). Conta pelo telefone e, se estava logado, também pela conta.
+async function withCustomerTotal(order) {
+  const same = [{ 'cliente.telefone': order.cliente.telefone }]
+  if (order.usuario) same.push({ usuario: order.usuario })
+  const pedidosDoCliente = await Order.countDocuments({
+    $or: same,
+    status: { $ne: 'cancelado' },
+  })
+  return { ...toOrder(order), pedidosDoCliente }
+}
+
+// GET /api/pedidos/alertas (somente admin): o painel consulta de tempos em
+// tempos para tocar o aviso de pedido novo e saber o que falta imprimir.
+export async function getAlerts(req, res) {
+  const [total, novos, impressao] = await Promise.all([
+    Order.countDocuments({ status: 'novo' }),
+    Order.find({ status: 'novo' }).sort({ numero: 1 }).limit(20),
+    Order.find({
+      naFilaDeImpressao: true,
+      aceitoEm: { $gte: new Date(Date.now() - PRINT_WINDOW_MS) },
+    })
+      .sort({ aceitoEm: 1 })
+      .limit(10)
+      .select('_id'),
+  ])
+  res.json({
+    total,
+    novos: novos.map(toOrder),
+    impressao: impressao.map((order) => String(order._id)),
+    // Renova o login uma vez por dia: o painel fica aberto o tempo todo e o
+    // aviso de pedidos não pode parar porque a sessão venceu
+    ...(Date.now() - req.loginAt > DAY_MS ? { token: signToken(req.user) } : {}),
+  })
+}
+
+// POST /api/pedidos/:id/imprimir (somente admin): tira o pedido da fila e
+// devolve os dados. Só um computador consegue, para não imprimir em dobro.
+export async function takeFromPrintQueue(req, res) {
+  const NOT_FOUND = 'Pedido não encontrado.'
+  assertValidId(req.params.id, NOT_FOUND)
+  const order = await Order.findOneAndUpdate(
+    { _id: req.params.id, naFilaDeImpressao: true },
+    { $set: { naFilaDeImpressao: false } },
+    { returnDocument: 'after' },
+  )
+  if (!order) throw httpError(409, 'Este pedido já foi impresso.')
+  res.json(await withCustomerTotal(order))
+}
+
+// PATCH /api/pedidos/:id/pagamento (somente admin): pago ou a pagar
+export async function updateOrderPayment(req, res) {
+  const NOT_FOUND = 'Pedido não encontrado.'
+  assertValidId(req.params.id, NOT_FOUND)
+  if (typeof req.body?.pago !== 'boolean') {
+    throw httpError(400, 'Informe se o pedido foi pago.')
+  }
+  const order = await Order.findByIdAndUpdate(
+    req.params.id,
+    { $set: { pago: req.body.pago } },
+    { returnDocument: 'after' },
+  )
+  if (!order) throw httpError(404, NOT_FOUND)
+  res.json(await withCustomerTotal(order))
+}
+
 // GET /api/pedidos/:id (admin ou dono do pedido)
 export async function getOrder(req, res) {
   const NOT_FOUND = 'Pedido não encontrado.'
@@ -271,15 +383,20 @@ export async function getOrder(req, res) {
     throw httpError(403, 'Você não tem permissão para ver este pedido.')
   }
 
-  res.json(toOrder(order))
+  res.json(
+    req.user.perfil === 'admin' ? await withCustomerTotal(order) : toOrder(order),
+  )
 }
 
 // PATCH /api/pedidos/:id/status (somente admin)
+// Aceitar = sair de "novo": o pedido entra na fila de impressão e, se for Pix,
+// fica como pago (a loja só aceita depois de conferir o comprovante).
+// "statusAtual" (opcional) evita que dois aparelhos respondam o mesmo pedido.
 export async function updateOrderStatus(req, res) {
   const NOT_FOUND = 'Pedido não encontrado.'
   assertValidId(req.params.id, NOT_FOUND)
 
-  const { status } = req.body ?? {}
+  const { status, statusAtual } = req.body ?? {}
   if (!STATUSES.includes(status)) {
     throw httpError(400, 'Dados inválidos. Corrija os campos indicados.', {
       status: `Escolha um status válido: ${STATUSES.join(', ')}.`,
@@ -287,12 +404,36 @@ export async function updateOrderStatus(req, res) {
   }
 
   // Devolve o pedido como estava ANTES, para saber o status anterior
-  const previous = await Order.findByIdAndUpdate(
-    req.params.id,
-    { $set: { status } },
-    { returnDocument: 'before' },
+  const accepts = { $and: [{ $eq: ['$status', 'novo'] }, !['novo', 'cancelado'].includes(status)] }
+  const previous = await Order.findOneAndUpdate(
+    { _id: req.params.id, ...(STATUSES.includes(statusAtual) ? { status: statusAtual } : {}) },
+    [
+      {
+        $set: {
+          status,
+          pago: {
+            $or: [
+              { $ifNull: ['$pago', false] },
+              { $and: [accepts, { $eq: ['$pagamento', 'pix'] }] },
+            ],
+          },
+          naFilaDeImpressao:
+            status === 'novo' || status === 'cancelado'
+              ? false
+              : { $or: [{ $ifNull: ['$naFilaDeImpressao', false] }, accepts] },
+          aceitoEm: { $cond: [accepts, '$$NOW', '$aceitoEm'] },
+          updatedAt: '$$NOW',
+        },
+      },
+    ],
+    { returnDocument: 'before', updatePipeline: true },
   )
-  if (!previous) throw httpError(404, NOT_FOUND)
+  if (!previous) {
+    if (await Order.exists({ _id: req.params.id })) {
+      throw httpError(409, 'Este pedido já foi respondido em outro aparelho.')
+    }
+    throw httpError(404, NOT_FOUND)
+  }
 
   // Pedido cancelado devolve o uso do cupom (e, se for reativado, usa de novo)
   const wasCanceled = previous.status === 'cancelado'
@@ -301,5 +442,5 @@ export async function updateOrderStatus(req, res) {
     await changeCouponUses(previous.cupom.cupom, isCanceled ? -1 : 1)
   }
 
-  res.json({ ...toOrder(previous), status })
+  res.json(await withCustomerTotal(await Order.findById(previous._id)))
 }

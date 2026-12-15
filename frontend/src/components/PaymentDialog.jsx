@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatPrice } from '../utils/format.js'
-import { buildWhatsAppLink, buildWhatsAppMessage } from '../utils/whatsapp.js'
+import { deliveryNoun } from '../utils/orders.js'
+import {
+  buildWhatsAppLink,
+  buildWhatsAppMessage,
+  describeChange,
+} from '../utils/whatsapp.js'
 
 const TITLES = {
   pix: 'Pagar com Pix',
-  cartao: 'Pagar com cartão de crédito',
-  dinheiro: 'Pagar em dinheiro na entrega',
+  cartao: 'Pagar com cartão',
+  dinheiro: 'Pagar em dinheiro',
 }
 
 const BUTTON_LABELS = {
@@ -103,7 +108,7 @@ function PaymentDialog({ open, order, store, onClose }) {
 
       {order.pagamento === 'cartao' && (
         <p>
-          O pagamento no cartão de crédito é combinado com a gente pelo
+          O pagamento no cartão é combinado com a gente pelo
           WhatsApp. Toque no botão abaixo: a mensagem com o seu pedido já vai
           pronta.
         </p>
@@ -111,8 +116,9 @@ function PaymentDialog({ open, order, store, onClose }) {
 
       {order.pagamento === 'dinheiro' && (
         <p>
-          Você paga em dinheiro quando o pedido chegar. Se precisar de troco,
-          avise pelo WhatsApp (a mensagem com o seu pedido já vai pronta).
+          Você paga em dinheiro na {deliveryNoun(order).toLowerCase()}.{' '}
+          {describeChange(order)}. Envie o pedido pelo WhatsApp: a mensagem já
+          vai pronta.
         </p>
       )}
 

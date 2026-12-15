@@ -7,6 +7,7 @@ function ConfirmDialog({
   title,
   message,
   confirmLabel = 'Confirmar',
+  busyLabel = 'Excluindo...',
   busy = false,
   onConfirm,
   onCancel,
@@ -50,7 +51,7 @@ function ConfirmDialog({
           onClick={onConfirm}
           disabled={busy}
         >
-          {busy ? 'Excluindo...' : confirmLabel}
+          {busy ? busyLabel : confirmLabel}
         </button>
       </div>
     </dialog>

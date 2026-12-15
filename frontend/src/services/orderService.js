@@ -33,8 +33,11 @@ export function createOrder(data) {
 }
 
 // Confere o cupom e devolve { codigo, tipo, valor, desconto, freteGratis }
-export function checkCoupon(codigo, itens) {
-  return request('/cupons/validar', { method: 'POST', body: { codigo, itens } })
+export function checkCoupon(codigo, itens, tipoEntrega) {
+  return request('/cupons/validar', {
+    method: 'POST',
+    body: { codigo, itens, tipoEntrega },
+  })
 }
 
 // Pedidos do cliente logado: { data, page, limit, total, totalPages }
