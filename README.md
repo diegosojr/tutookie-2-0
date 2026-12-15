@@ -344,7 +344,7 @@ Outras regras:
 
 Além dos requisitos da entrega, a loja já funciona como e-commerce simples:
 
-- **Carrinho** (`/carrinho`) e **finalização** (`/finalizar-compra`): nome, telefone e a escolha entre **entrega** (endereço, bairro e ponto de referência) ou **retirada no local**, sem taxa. A **taxa de entrega** é calculada pelo servidor, de acordo com o bairro cadastrado.
+- **Carrinho** (`/carrinho`) e **finalização** (`/finalizar-compra`): nome, telefone e a escolha entre **entrega** (endereço, bairro e ponto de referência) ou **retirada no local**, sem taxa. A **taxa de entrega** é calculada pelo servidor, de acordo com o bairro cadastrado; o cliente só vê o valor no resumo, depois de escolher o bairro.
 - **Pagamento manual:** Pix via WhatsApp, cartão via WhatsApp ou dinheiro (com troco). Cada opção abre um pop-up com o botão do **WhatsApp** da loja (mensagem pronta com o pedido) e, no Pix, a chave para copiar.
 - **Número do pedido** sequencial (1, 2, 3...), gerado pelo servidor.
 - **Meus pedidos:** o cliente logado acompanha o status e vê o histórico das suas compras.

@@ -387,9 +387,10 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
                 <label htmlFor="pedido-bairroId">Bairro</label>
                 <select {...fieldProps('bairroId')}>
                   <option value="">Selecione o bairro</option>
+                  {/* Sem o preço: a taxa só aparece no resumo, depois da escolha */}
                   {neighborhoods.map((n) => (
                     <option key={n.id} value={n.id}>
-                      {n.nome} — entrega {formatPrice(n.taxa)}
+                      {n.nome}
                     </option>
                   ))}
                 </select>
