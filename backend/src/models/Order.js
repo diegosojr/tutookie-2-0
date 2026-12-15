@@ -21,6 +21,12 @@ const choiceSchema = new mongoose.Schema(
   { _id: false },
 )
 
+// Complementos escolhidos (guarda o nome e o preço do momento da compra)
+const complementSchema = new mongoose.Schema(
+  { grupo: String, nome: String, tipo: String, preco: Number },
+  { _id: false },
+)
+
 // Cada item guarda o nome e o preço do momento da compra
 // (se o produto mudar de preço depois, o pedido não muda).
 const itemSchema = new mongoose.Schema(
@@ -31,6 +37,7 @@ const itemSchema = new mongoose.Schema(
     quantidade: { type: Number, required: true },
     subtotal: { type: Number, required: true },
     escolhas: { type: [choiceSchema], default: [] },
+    complementos: { type: [complementSchema], default: [] },
   },
   { _id: false },
 )

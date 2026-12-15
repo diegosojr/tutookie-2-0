@@ -120,9 +120,14 @@ function AdminCategoriesPage() {
     <>
       <div className="page-actions">
         <h1>Categorias</h1>
-        <Link to="/admin/categorias/nova" className="btn">
-          Nova categoria
-        </Link>
+        <div className="page-actions__buttons">
+          <Link to="/admin/categorias/organizar" className="btn btn--secondary">
+            Mudar a ordem
+          </Link>
+          <Link to="/admin/categorias/nova" className="btn">
+            Nova categoria
+          </Link>
+        </div>
       </div>
 
       {feedback && (

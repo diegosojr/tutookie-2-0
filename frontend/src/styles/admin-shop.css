@@ -373,3 +373,131 @@
 .combo-products .btn {
   justify-self: start;
 }
+
+
+/* Mudar a ordem de produtos, combos e categorias */
+.page-actions__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.organize {
+  max-width: 44rem;
+}
+
+.organize__filter {
+  margin-bottom: var(--space-4);
+}
+
+.sortable {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sortable.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.sortable__item {
+  display: flex;
+  align-items: center;
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.sortable__item.is-dragging {
+  border-color: var(--color-orange);
+  box-shadow: var(--shadow-md);
+}
+
+.sortable__grab {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  cursor: grab;
+  user-select: none;
+}
+
+.sortable.is-dragging .sortable__grab {
+  cursor: grabbing;
+}
+
+/* No celular, arrasta pela alça; no resto da linha, o dedo rola a página */
+.sortable__handle {
+  padding: var(--space-2);
+  color: var(--color-orange-strong);
+  font-size: 1.25rem;
+  line-height: 1;
+  touch-action: none;
+}
+
+.sortable__position {
+  min-width: 1.5rem;
+  color: #555760;
+  text-align: right;
+}
+
+.sortable__text {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sortable__text small {
+  color: #555760;
+}
+
+.sortable__buttons {
+  display: flex;
+  gap: var(--space-1);
+  padding-right: var(--space-2);
+}
+
+.sortable__buttons button {
+  width: 2.75rem;
+  height: 2.75rem;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-chocolate);
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+
+.sortable__buttons button:hover {
+  background: var(--color-cream);
+}
+
+.sortable__buttons button[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.organize__bar {
+  position: sticky;
+  bottom: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-cream);
+  border: 1px solid var(--color-orange);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+}
+
+.organize__bar span {
+  flex: 1 1 12rem;
+}

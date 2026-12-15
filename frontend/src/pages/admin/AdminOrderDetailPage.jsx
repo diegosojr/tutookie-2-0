@@ -9,7 +9,7 @@ import {
 } from '../../services/adminService.js'
 import { notifyOrdersChanged, onOrdersChanged } from '../../utils/ordersEvents.js'
 import { printOrder } from '../../utils/printer.js'
-import { describeChoices } from '../../utils/product.js'
+import { describeDetails } from '../../utils/product.js'
 import { formatPrice } from '../../utils/format.js'
 import {
   STATUS_OPTIONS,
@@ -278,9 +278,9 @@ function AdminOrderDetailPage() {
                 <tr key={`${line.produtoId}-${index}`}>
                   <th scope="row" className="admin-table__name">
                     {line.nome}
-                    {line.escolhas.length > 0 && (
+                    {describeDetails(line) && (
                       <span className="item-choices">
-                        {describeChoices(line.escolhas)}
+                        {describeDetails(line)}
                       </span>
                     )}
                   </th>

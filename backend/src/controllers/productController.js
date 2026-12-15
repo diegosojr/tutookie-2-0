@@ -5,6 +5,8 @@ import { httpError } from '../utils/httpError.js'
 import { assertValidId } from '../utils/validateId.js'
 import { toComboOption, toProduct } from '../utils/serializers.js'
 import { normalizeText, escapeRegex } from '../utils/text.js'
+import { parseComplements } from '../utils/complements.js'
+import { STORE_SORT, nextPosition, reorder } from '../utils/ordering.js'
 
 const COLLATION = { locale: 'pt', strength: 1 }
 const NOT_FOUND = 'Produto não encontrado.'
@@ -115,6 +117,18 @@ async function parseCombo(body, productId) {
   return { quantidade, maxPorSabor, produtos }
 }
 
+// Complementos vindos do painel. Combo não tem complementos.
+function readComplements(body, isCombo) {
+  if (isCombo) return []
+  const { groups, error } = parseComplements(body)
+  if (error) {
+    throw httpError(400, 'Dados inválidos. Corrija os campos indicados.', {
+      complementos: error,
+    })
+  }
+  return groups
+}
+
 // A categoria informada precisa existir (senão, erro 400).
 async function ensureCategoryExists(categoriaId) {
   if (categoriaId === undefined || categoriaId === null || categoriaId === '') {
@@ -167,7 +181,7 @@ export async function listProducts(req, res) {
   // resumo=1: sem as imagens (usado nas listas de escolha do painel)
   const products = await Product.find(filter)
     .select(req.query.resumo === '1' ? '-imagem' : '')
-    .sort({ createdAt: 1, _id: 1 })
+    .sort(STORE_SORT)
     .skip((page - 1) * limit)
     .limit(limit)
     .populate('categoria', 'nome')
@@ -209,11 +223,20 @@ export async function createProduct(req, res) {
   await ensureCategoryExists(data.categoria)
   await ensureUniqueName(data.nome)
   if (req.body?.combo) data.combo = await parseCombo(req.body.combo)
+  data.complementos = readComplements(req.body?.complementos ?? null, data.combo)
+
+  data.ordem = await nextPosition(Product)
 
   const product = await Product.create(data)
   await product.populate('categoria', 'nome')
 
   res.status(201).json(toProduct(product))
+}
+
+// PUT /api/produtos/ordem (somente admin)
+export async function reorderProducts(req, res) {
+  await reorder(Product, req.body?.ids)
+  res.status(204).send()
 }
 
 // PUT /api/produtos/:id (somente admin)
@@ -227,6 +250,11 @@ export async function updateProduct(req, res) {
   if (data.nome !== undefined) await ensureUniqueName(data.nome, product._id)
   if (req.body?.combo !== undefined) {
     data.combo = await parseCombo(req.body.combo, product._id)
+  }
+
+  const isCombo = data.combo === undefined ? product.combo : data.combo
+  if (isCombo || req.body?.complementos !== undefined) {
+    data.complementos = readComplements(req.body.complementos, isCombo)
   }
 
   product.set(data)

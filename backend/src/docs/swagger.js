@@ -107,6 +107,7 @@ const swaggerSpec = {
           categoriaNome: { type: 'string' },
           etiqueta: { type: 'string', enum: ['', 'Novidade', 'Mais pedido', 'Destaque'] },
           disponivel: { type: 'boolean' },
+          complementos: { type: 'array', items: { $ref: '#/components/schemas/GrupoComplementos' } },
           combo: {
             type: 'object',
             nullable: true,
@@ -115,6 +116,28 @@ const swaggerSpec = {
               quantidade: { type: 'integer', example: 5 },
               maxPorSabor: { type: 'integer', example: 2, description: '0 = sem limite' },
               produtos: { type: 'array', items: { type: 'string' } },
+            },
+          },
+        },
+      },
+      GrupoComplementos: {
+        type: 'object',
+        description: 'tamanho: a opção define o preço (só um grupo). adicional: soma ao preço',
+        properties: {
+          id: { type: 'string' },
+          nome: { type: 'string', example: 'Tamanho' },
+          tipo: { type: 'string', enum: ['tamanho', 'adicional'] },
+          obrigatorio: { type: 'boolean' },
+          variasOpcoes: { type: 'boolean' },
+          opcoes: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string' },
+                nome: { type: 'string', example: '500 g' },
+                preco: { type: 'number', example: 55 },
+              },
             },
           },
         },
@@ -130,6 +153,7 @@ const swaggerSpec = {
           categoriaId: { type: 'string', example: 'COLE-AQUI-O-ID-DA-CATEGORIA' },
           etiqueta: { type: 'string', example: 'Novidade' },
           disponivel: { type: 'boolean', example: true },
+          complementos: { example: [], type: 'array', items: { $ref: '#/components/schemas/GrupoComplementos' } },
           combo: {
             type: 'object',
             nullable: true,
@@ -273,6 +297,24 @@ const swaggerSpec = {
         },
       },
     },
+    '/api/categorias/ordem': {
+      put: {
+        tags: ['Categorias'],
+        summary: 'Muda a ordem das categorias na loja (admin)',
+        security: protegido,
+        requestBody: jsonBody({
+          type: 'object',
+          required: ['ids'],
+          properties: { ids: { type: 'array', items: { type: 'string' } } },
+        }),
+        responses: {
+          204: { description: 'Ordem salva' },
+          400: erro('Lista inválida'),
+          401: erro('Sem login'),
+          403: erro('Sem permissão (somente admin)'),
+        },
+      },
+    },
     '/api/categorias/{id}': {
       get: {
         tags: ['Categorias'],
@@ -344,6 +386,24 @@ const swaggerSpec = {
           401: erro('Sem login'),
           403: erro('Sem permissão (somente admin)'),
           409: erro('Já existe um produto com esse nome'),
+        },
+      },
+    },
+    '/api/produtos/ordem': {
+      put: {
+        tags: ['Produtos'],
+        summary: 'Muda a ordem dos produtos e combos na loja (admin)',
+        security: protegido,
+        requestBody: jsonBody({
+          type: 'object',
+          required: ['ids'],
+          properties: { ids: { type: 'array', items: { type: 'string' } } },
+        }),
+        responses: {
+          204: { description: 'Ordem salva' },
+          400: erro('Lista inválida'),
+          401: erro('Sem login'),
+          403: erro('Sem permissão (somente admin)'),
         },
       },
     },

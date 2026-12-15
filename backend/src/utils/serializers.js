@@ -43,6 +43,18 @@ export function toProduct(product) {
           produtos: (p.combo.produtos ?? []).map(String),
         }
       : null,
+    complementos: (p.complementos ?? []).map((group) => ({
+      id: String(group._id),
+      nome: group.nome,
+      tipo: group.tipo,
+      obrigatorio: group.obrigatorio,
+      variasOpcoes: group.variasOpcoes,
+      opcoes: group.opcoes.map((option) => ({
+        id: String(option._id),
+        nome: option.nome,
+        preco: option.preco,
+      })),
+    })),
   }
 }
 
@@ -122,6 +134,12 @@ export function toOrder(order) {
         produtoId: String(choice.produto),
         nome: choice.nome,
         quantidade: choice.quantidade,
+      })),
+      complementos: (item.complementos ?? []).map(({ grupo, nome, tipo, preco }) => ({
+        grupo,
+        nome,
+        tipo,
+        preco,
       })),
     })),
     subtotal: o.subtotal,

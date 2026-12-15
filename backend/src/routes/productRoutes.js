@@ -8,6 +8,7 @@ import {
   createProduct,
   updateProduct,
   deleteProduct,
+  reorderProducts,
 } from '../controllers/productController.js'
 
 const router = Router()
@@ -16,6 +17,8 @@ router.get('/', asyncHandler(listProducts))
 router.get('/:id', asyncHandler(getProduct))
 
 router.post('/', authenticate, authorize('admin'), asyncHandler(createProduct))
+// "/ordem" antes de "/:id", para não ser lido como um id
+router.put('/ordem', authenticate, authorize('admin'), asyncHandler(reorderProducts))
 router.put('/:id', authenticate, authorize('admin'), asyncHandler(updateProduct))
 router.delete('/:id', authenticate, authorize('admin'), asyncHandler(deleteProduct))
 

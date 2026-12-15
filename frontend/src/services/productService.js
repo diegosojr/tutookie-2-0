@@ -54,6 +54,11 @@ export function deleteProduct(id) {
   return request(`/produtos/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
+// ids na ordem em que devem aparecer na loja
+export function reorderProducts(ids) {
+  return request('/produtos/ordem', { method: 'PUT', body: { ids } })
+}
+
 export async function getProductStats() {
   const categories = await request('/categorias')
 
@@ -94,6 +99,10 @@ export function updateCategory(id, data) {
     method: 'PUT',
     body: data,
   })
+}
+
+export function reorderCategories(ids) {
+  return request('/categorias/ordem', { method: 'PUT', body: { ids } })
 }
 
 export function deleteCategory(id) {

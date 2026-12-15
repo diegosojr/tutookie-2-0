@@ -7,6 +7,7 @@ import {
   deleteProduct,
 } from '../../services/productService.js'
 import { formatPrice } from '../../utils/format.js'
+import { getSizes, hasPriceRange } from '../../utils/complements.js'
 import { hasActivePromotion } from '../../utils/product.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 import Pagination from '../../components/Pagination.jsx'
@@ -255,9 +256,19 @@ function AdminProductsPage({ combo = false }) {
                             {product.combo.produtos.length} sabores
                           </span>
                         )}
+                        {product.complementos.length > 0 && (
+                          <span className="admin-table__note">
+                            {getSizes(product)
+                              .map((option) => option.nome)
+                              .join(', ') || 'Com complementos'}
+                          </span>
+                        )}
                       </th>
                       <td>{product.categoriaNome ?? 'Sem categoria'}</td>
-                      <td>{formatPrice(product.preco)}</td>
+                      <td>
+                        {hasPriceRange(product) && 'A partir de '}
+                        {formatPrice(product.preco)}
+                      </td>
                       <td>
                         {hasActivePromotion(product)
                           ? formatPrice(product.precoPromocional)
@@ -313,9 +324,14 @@ function AdminProductsPage({ combo = false }) {
     <>
       <div className="page-actions">
         <h1>{title}</h1>
-        <Link to={`${basePath}/novo`} className="btn">
-          Novo {noun}
-        </Link>
+        <div className="page-actions__buttons">
+          <Link to={`${basePath}/organizar`} className="btn btn--secondary">
+            Mudar a ordem
+          </Link>
+          <Link to={`${basePath}/novo`} className="btn">
+            Novo {noun}
+          </Link>
+        </div>
       </div>
 
       {feedback && (

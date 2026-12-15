@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useCart } from '../hooks/useCart.js'
 import { formatPrice } from '../utils/format.js'
+import { hasPriceRange } from '../utils/complements.js'
 import { formatLead } from '../utils/schedule.js'
 
 function ProductCard({ product }) {
@@ -64,7 +65,10 @@ function ProductCard({ product }) {
               </span>
             </>
           ) : (
-            <span>{formatPrice(product.preco)}</span>
+            <span>
+              {hasPriceRange(product) && <small>A partir de </small>}
+              {formatPrice(product.preco)}
+            </span>
           )}
         </p>
 
@@ -75,6 +79,14 @@ function ProductCard({ product }) {
             aria-label={`Montar ${product.nome}`}
           >
             Montar combo
+          </Link>
+        ) : product.disponivel && product.complementos.length > 0 ? (
+          <Link
+            to={`/produto/${product.id}`}
+            className="btn btn--small product-card__add"
+            aria-label={`Escolher as opções de ${product.nome}`}
+          >
+            Escolher opções
           </Link>
         ) : product.disponivel ? (
           <>

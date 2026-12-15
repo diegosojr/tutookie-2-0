@@ -25,6 +25,7 @@ import AdminProductsPage from './pages/admin/AdminProductsPage.jsx'
 import AdminProductFormPage from './pages/admin/AdminProductFormPage.jsx'
 import AdminCategoriesPage from './pages/admin/AdminCategoriesPage.jsx'
 import AdminCategoryFormPage from './pages/admin/AdminCategoryFormPage.jsx'
+import AdminOrganizePage from './pages/admin/AdminOrganizePage.jsx'
 import AdminOrdersPage from './pages/admin/AdminOrdersPage.jsx'
 import AdminOrderDetailPage from './pages/admin/AdminOrderDetailPage.jsx'
 import AdminNeighborhoodsPage from './pages/admin/AdminNeighborhoodsPage.jsx'
@@ -88,6 +89,18 @@ function App() {
             <Route
               path="/admin/combos/:id/editar"
               element={<AdminProductFormPage key="combo-editar" combo />}
+            />
+            <Route
+              path="/admin/produtos/organizar"
+              element={<AdminOrganizePage key="produtos" />}
+            />
+            <Route
+              path="/admin/combos/organizar"
+              element={<AdminOrganizePage key="combos" kind="combos" />}
+            />
+            <Route
+              path="/admin/categorias/organizar"
+              element={<AdminOrganizePage key="categorias" kind="categorias" />}
             />
             <Route path="/admin/produtos/novo" element={<AdminProductFormPage />} />
             <Route

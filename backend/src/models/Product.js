@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 import { normalizeText } from '../utils/text.js'
+import { COMPLEMENT_TYPES } from '../utils/complements.js'
 
 export const TAGS = ['', 'Novidade', 'Mais pedido', 'Destaque']
 
@@ -15,6 +16,20 @@ const comboSchema = new mongoose.Schema(
   },
   { _id: false },
 )
+
+// Grupo de complementos (as regras estão em utils/complements.js)
+const complementSchema = new mongoose.Schema({
+  nome: { type: String, required: true },
+  tipo: { type: String, enum: COMPLEMENT_TYPES, required: true },
+  obrigatorio: { type: Boolean, default: false },
+  variasOpcoes: { type: Boolean, default: false },
+  opcoes: [
+    {
+      nome: { type: String, required: true },
+      preco: { type: Number, default: 0 },
+    },
+  ],
+})
 
 // Produto: cada produto pertence a UMA categoria (campo "categoria").
 const productSchema = new mongoose.Schema(
@@ -65,6 +80,9 @@ const productSchema = new mongoose.Schema(
     // Antecedência mínima do agendamento, em horas (1 a 720)
     antecedenciaHoras: { type: Number, default: 0 },
     combo: { type: comboSchema, default: null },
+    complementos: { type: [complementSchema], default: [] },
+    // Posição na loja, escolhida em "Organizar" no painel
+    ordem: { type: Number },
     busca: { type: String, select: false },
   },
   { timestamps: true },
@@ -72,6 +90,13 @@ const productSchema = new mongoose.Schema(
 
 productSchema.pre('validate', function () {
   this.busca = normalizeText(`${this.nome ?? ''} ${this.descricao ?? ''}`)
+
+  // Com tamanhos, o preço do produto é o do tamanho mais barato
+  const sizes = this.complementos.find((group) => group.tipo === 'tamanho')
+  if (sizes) {
+    this.preco = Math.min(...sizes.opcoes.map((option) => option.preco))
+    this.precoPromocional = null
+  }
 
   const promo = this.precoPromocional
   if (

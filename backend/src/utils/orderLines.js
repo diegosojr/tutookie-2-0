@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 import Product from '../models/Product.js'
+import { chooseComplements } from './complements.js'
 import { money } from './number.js'
 
 const isId = (value) =>
@@ -26,6 +27,13 @@ function readChoices(value) {
     choices.set(choice.produtoId, (choices.get(choice.produtoId) ?? 0) + quantity)
   }
   return { choices }
+}
+
+// Ids das opções de complemento marcadas. Devolve null se a lista for inválida.
+function readComplementIds(value) {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value) || value.length > 100 || !value.every(isId)) return null
+  return [...new Set(value.map((id) => id.toLowerCase()))].sort()
 }
 
 // Confere se os sabores respeitam as regras do combo cadastradas no painel
@@ -63,8 +71,8 @@ export async function buildLines(itens) {
     return { error: 'O pedido pode ter no máximo 30 produtos diferentes.' }
   }
 
-  // Junta repetidos e confere quantidades. Combos com sabores diferentes
-  // ficam em linhas separadas.
+  // Junta repetidos e confere quantidades. Combos com sabores diferentes e
+  // produtos com complementos diferentes ficam em linhas separadas.
   const wanted = new Map()
   for (const item of itens) {
     const quantity = Number(item?.quantidade)
@@ -78,15 +86,19 @@ export async function buildLines(itens) {
     }
     const { choices, error } = readChoices(item.escolhas)
     if (error) return { error: 'Há um combo inválido no carrinho.' }
+    const complements = readComplementIds(item.complementos)
+    if (!complements) return { error: 'Há um complemento inválido no carrinho.' }
 
     const key = [
       item.produtoId,
       ...[...choices].map(([id, amount]) => `${id}:${amount}`).sort(),
+      ...complements,
     ].join('|')
     const previous = wanted.get(key)?.quantity ?? 0
     wanted.set(key, {
       productId: item.produtoId,
       choices,
+      complements,
       quantity: Math.min(previous + quantity, 50),
     })
   }
@@ -109,7 +121,7 @@ export async function buildLines(itens) {
     leadHours = Math.max(leadHours, Number(product.antecedenciaHoras) || 0)
   }
 
-  for (const { productId, choices, quantity } of wanted.values()) {
+  for (const { productId, choices, complements, quantity } of wanted.values()) {
     const product = byId.get(productId)
     if (!product) {
       return {
@@ -127,12 +139,16 @@ export async function buildLines(itens) {
       ? [...choices].map(([id, amount]) => ({ option: byId.get(id), amount }))
       : []
 
+    const extras = chooseComplements(product, complements)
+    if (extras.error) return { error: extras.error }
+
     requireLead(product)
     for (const { option } of chosen) requireLead(option)
 
-    const unit = money(
-      hasPromotion(product) ? product.precoPromocional : product.preco,
-    )
+    const base =
+      extras.sizePrice ??
+      (hasPromotion(product) ? product.precoPromocional : product.preco)
+    const unit = money(base + extras.extra)
     lines.push({
       produto: product._id,
       categoria: product.categoria, // usada só para conferir o cupom
@@ -145,6 +161,7 @@ export async function buildLines(itens) {
         nome: option.nome,
         quantidade: amount,
       })),
+      complementos: extras.chosen,
     })
   }
 

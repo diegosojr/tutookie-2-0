@@ -507,3 +507,72 @@
 .change-field {
   margin-top: var(--space-4);
 }
+
+
+/* ---------- Tamanhos e complementos ---------- */
+.product-card__price small,
+.product-detail__price small {
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.picker {
+  display: grid;
+  gap: var(--space-6);
+  margin: var(--space-6) 0;
+}
+
+.picker__group {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.picker__group legend {
+  padding: 0;
+  color: var(--color-chocolate);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.picker__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.75rem;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.picker__option:has(input:checked) {
+  background: var(--color-cream);
+  border-color: var(--color-orange);
+}
+
+.picker__group.is-missing .picker__option {
+  border-color: #8c1d18;
+}
+
+.picker__option input {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--color-chocolate);
+}
+
+.picker__option span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.picker__option strong {
+  white-space: nowrap;
+}

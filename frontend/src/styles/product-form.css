@@ -62,3 +62,74 @@
 .image-preview img {
   aspect-ratio: 1 / 1;
 }
+
+/* Tamanhos e complementos do produto */
+.complements,
+.complement,
+.complement__options {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.complements > p {
+  margin: 0;
+}
+
+.complement {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.complement legend {
+  padding-inline: var(--space-2);
+  color: var(--color-chocolate);
+  font-weight: 700;
+}
+
+.complement__option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.5rem 2.75rem;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.complement__option input {
+  width: 100%;
+  min-width: 0;
+}
+
+.complement__remove {
+  height: 2.75rem;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: #8c1d18;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.complement__remove:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.complement__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* No celular, o nome da opção ocupa a linha inteira */
+@media (max-width: 30rem) {
+  .complement__option {
+    grid-template-columns: minmax(0, 1fr) 2.75rem;
+  }
+
+  .complement__option .field:first-child {
+    grid-column: 1 / -1;
+  }
+}

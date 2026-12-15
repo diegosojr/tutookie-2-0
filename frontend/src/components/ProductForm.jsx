@@ -7,7 +7,13 @@ import {
   priceToInput,
   validateProduct,
 } from '../utils/productValidation.js'
+import {
+  complementsToApi,
+  complementsToForm,
+  validateComplements,
+} from '../utils/complements.js'
 import ComboFields from './ComboFields.jsx'
+import ComplementFields from './ComplementFields.jsx'
 import { processImageFile, MAX_FILE_SIZE_MB } from '../utils/image.js'
 
 // Valores iniciais: do produto (edição) ou vazios (cadastro).
@@ -30,6 +36,7 @@ function buildInitialValues(product) {
       ? String(product.combo.maxPorSabor)
       : '',
     comboProdutos: product?.combo?.produtos ?? [],
+    complementos: complementsToForm(product?.complementos),
   }
 }
 
@@ -49,6 +56,7 @@ function ProductForm({
   const [submitting, setSubmitting] = useState(false)
   const [imageBusy, setImageBusy] = useState(false)
 
+  const hasSizes = values.complementos.some((group) => group.tipo === 'tamanho')
   const hasErrors = Object.values(errors).some(Boolean)
 
   function setField(name, value) {
@@ -94,6 +102,8 @@ function ProductForm({
       values,
       categories.map((category) => category.id),
     )
+    const complementError = validateComplements(values.complementos)
+    if (complementError) found.complementos = complementError
     setErrors(found)
 
     // Leva o foco para o primeiro campo com problema
@@ -109,8 +119,13 @@ function ProductForm({
         nome: values.nome.trim(),
         descricao: values.descricao.trim(),
         categoriaId: values.categoriaId,
-        preco: parsePrice(values.preco),
-        precoPromocional: parsePrice(values.precoPromocional), // null se vazio
+        // Com tamanhos, o servidor usa o preço do mais barato
+        ...(hasSizes
+          ? {}
+          : {
+              preco: parsePrice(values.preco),
+              precoPromocional: parsePrice(values.precoPromocional), // null se vazio
+            }),
         imagem: values.imagem,
         etiqueta: values.etiqueta,
         disponivel: values.disponivel,
@@ -126,7 +141,7 @@ function ProductForm({
                 produtos: values.comboProdutos,
               },
             }
-          : {}),
+          : { complementos: complementsToApi(values.complementos) }),
       })
     } catch (error) {
       if (error.errors) {
@@ -229,59 +244,74 @@ function ProductForm({
         )}
       </div>
 
-      <div className="form-row">
-        <div className="field">
-          <label htmlFor="campo-preco">
-            Preço (R$) <span aria-hidden="true">*</span>
-          </label>
-          <input
-            id="campo-preco"
-            name="preco"
-            type="text"
-            inputMode="decimal"
-            value={values.preco}
-            onChange={handleChange}
-            aria-required="true"
-            aria-invalid={errors.preco ? 'true' : undefined}
-            aria-describedby={describedBy('preco', 'dica-preco')}
-          />
-          <p className="field__hint" id="dica-preco">
-            Use vírgula ou ponto. Exemplo: 14,50.
-          </p>
-          {errors.preco && (
-            <p className="field__error" id="erro-preco">
-              {errors.preco}
+      {hasSizes ? (
+        <p className="field__hint">
+          O preço deste produto vem dos tamanhos, logo abaixo.
+        </p>
+      ) : (
+        <div className="form-row">
+          <div className="field">
+            <label htmlFor="campo-preco">
+              Preço (R$) <span aria-hidden="true">*</span>
+            </label>
+            <input
+              id="campo-preco"
+              name="preco"
+              type="text"
+              inputMode="decimal"
+              value={values.preco}
+              onChange={handleChange}
+              aria-required="true"
+              aria-invalid={errors.preco ? 'true' : undefined}
+              aria-describedby={describedBy('preco', 'dica-preco')}
+            />
+            <p className="field__hint" id="dica-preco">
+              Use vírgula ou ponto. Exemplo: 14,50.
             </p>
-          )}
+            {errors.preco && (
+              <p className="field__error" id="erro-preco">
+                {errors.preco}
+              </p>
+            )}
+          </div>
+
+          <div className="field">
+            <label htmlFor="campo-precoPromocional">
+              Preço promocional (R$)
+            </label>
+            <input
+              id="campo-precoPromocional"
+              name="precoPromocional"
+              type="text"
+              inputMode="decimal"
+              value={values.precoPromocional}
+              onChange={handleChange}
+              aria-invalid={errors.precoPromocional ? 'true' : undefined}
+              aria-describedby={describedBy(
+                'precoPromocional',
+                'dica-precoPromocional',
+              )}
+            />
+            <p className="field__hint" id="dica-precoPromocional">
+              Opcional. Precisa ser menor que o preço original.
+            </p>
+            {errors.precoPromocional && (
+              <p className="field__error" id="erro-precoPromocional">
+                {errors.precoPromocional}
+              </p>
+            )}
+          </div>
         </div>
 
-        <div className="field">
-          <label htmlFor="campo-precoPromocional">
-            Preço promocional (R$)
-          </label>
-          <input
-            id="campo-precoPromocional"
-            name="precoPromocional"
-            type="text"
-            inputMode="decimal"
-            value={values.precoPromocional}
-            onChange={handleChange}
-            aria-invalid={errors.precoPromocional ? 'true' : undefined}
-            aria-describedby={describedBy(
-              'precoPromocional',
-              'dica-precoPromocional',
-            )}
-          />
-          <p className="field__hint" id="dica-precoPromocional">
-            Opcional. Precisa ser menor que o preço original.
-          </p>
-          {errors.precoPromocional && (
-            <p className="field__error" id="erro-precoPromocional">
-              {errors.precoPromocional}
-            </p>
-          )}
-        </div>
-      </div>
+      )}
+
+      {!isCombo && (
+        <ComplementFields
+          groups={values.complementos}
+          error={errors.complementos}
+          onChange={(groups) => setField('complementos', groups)}
+        />
+      )}
 
       {isCombo && (
         <ComboFields

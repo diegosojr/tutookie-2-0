@@ -16,6 +16,8 @@ const categorySchema = new mongoose.Schema(
       default: '',
       maxlength: [200, 'A descrição deve ter no máximo 200 caracteres.'],
     },
+    // Posição na loja, escolhida em "Organizar" no painel
+    ordem: { type: Number },
   },
   { timestamps: true },
 )

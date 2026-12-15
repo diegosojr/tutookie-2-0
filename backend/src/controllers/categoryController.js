@@ -3,6 +3,7 @@ import Product from '../models/Product.js'
 import { httpError } from '../utils/httpError.js'
 import { assertValidId } from '../utils/validateId.js'
 import { toCategory } from '../utils/serializers.js'
+import { STORE_SORT, nextPosition, reorder } from '../utils/ordering.js'
 
 const COLLATION = { locale: 'pt', strength: 1 }
 const NOT_FOUND = 'Categoria não encontrada.'
@@ -34,7 +35,7 @@ async function ensureUniqueName(nome, ignoreId) {
 // GET /api/categorias
 export async function listCategories(req, res) {
   const [categories, counts] = await Promise.all([
-    Category.find().sort({ createdAt: 1, _id: 1 }),
+    Category.find().sort(STORE_SORT),
     countsByCategory(),
   ])
   res.json(
@@ -59,8 +60,18 @@ export async function createCategory(req, res) {
   const { nome, descricao } = req.body ?? {}
   await ensureUniqueName(nome)
 
-  const category = await Category.create({ nome, descricao })
+  const category = await Category.create({
+    nome,
+    descricao,
+    ordem: await nextPosition(Category),
+  })
   res.status(201).json(toCategory(category, 0))
+}
+
+// PUT /api/categorias/ordem (somente admin)
+export async function reorderCategories(req, res) {
+  await reorder(Category, req.body?.ids)
+  res.status(204).send()
 }
 
 // PUT /api/categorias/:id (somente admin)

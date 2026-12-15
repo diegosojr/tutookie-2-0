@@ -1,6 +1,6 @@
 import { formatPrice } from './format.js'
 import { formatSchedule } from './schedule.js'
-import { describeChoices } from './product.js'
+import { describeDetails } from './product.js'
 import { deliveryNoun, formatAddress, isPickup } from './orders.js'
 
 const PAYMENT_LABELS = {
@@ -24,7 +24,7 @@ export function buildWhatsAppMessage(order) {
     .map(
       (item) =>
         `• ${item.quantidade}x ${item.nome} — ${formatPrice(item.subtotal)}${
-          item.escolhas?.length > 0 ? `\n   ${describeChoices(item.escolhas)}` : ''
+          describeDetails(item) ? `\n   ${describeDetails(item)}` : ''
         }`,
     )
     .join('\n')

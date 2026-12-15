@@ -35,7 +35,10 @@ function cell(value) {
 }
 
 function describeItem(item) {
-  const choices = (item.escolhas ?? []).map((c) => `${c.quantidade}x ${c.nome}`)
+  const choices = [
+    ...(item.complementos ?? []).map((c) => `${c.grupo}: ${c.nome}`),
+    ...(item.escolhas ?? []).map((c) => `${c.quantidade}x ${c.nome}`),
+  ]
   const details = choices.length > 0 ? ` (${choices.join(', ')})` : ''
   return `${item.quantidade}x ${item.nome}${details}`
 }

@@ -15,7 +15,7 @@ import {
 } from '../../services/orderService.js'
 import { formatPrice } from '../../utils/format.js'
 import { describeCoupon } from '../../utils/coupon.js'
-import { describeChoices } from '../../utils/product.js'
+import { describeDetails } from '../../utils/product.js'
 import { isPickup as isPickupOrder } from '../../utils/orders.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 import {
@@ -150,6 +150,7 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
       produtoId,
       quantidade,
     })),
+    complementos: item.complementos.map(({ opcaoId }) => opcaoId),
   }))
 
   function handleChange(event) {
@@ -599,9 +600,9 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
             <li key={item.key} className="summary__row">
               <span>
                 {item.quantidade}x {item.nome}
-                {item.escolhas.length > 0 && (
+                {describeDetails(item) && (
                   <span className="item-choices">
-                    {describeChoices(item.escolhas)}
+                    {describeDetails(item)}
                   </span>
                 )}
               </span>

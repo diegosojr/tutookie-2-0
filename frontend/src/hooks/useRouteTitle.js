@@ -23,6 +23,10 @@ const TITLES = [
   { match: /^\/admin\/combos$/, title: 'Combos · Admin' },
   { match: /^\/admin\/combos\/novo$/, title: 'Novo combo · Admin' },
   { match: /^\/admin\/combos\/[^/]+\/editar$/, title: 'Editar combo · Admin' },
+  {
+    match: /^\/admin\/(produtos|combos|categorias)\/organizar$/,
+    title: 'Organizar · Admin',
+  },
   { match: /^\/admin\/cupons$/, title: 'Cupons · Admin' },
   { match: /^\/admin\/cupons\/novo$/, title: 'Novo cupom · Admin' },
   { match: /^\/admin\/cupons\/[^/]+\/editar$/, title: 'Editar cupom · Admin' },

@@ -16,7 +16,7 @@ import {
   whatsappToCustomer,
 } from '../utils/orders.js'
 import { printOrder } from '../utils/printer.js'
-import { describeChoices } from '../utils/product.js'
+import { describeDetails } from '../utils/product.js'
 import { formatSchedule } from '../utils/schedule.js'
 import { describeChange, paymentLabel } from '../utils/whatsapp.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
@@ -48,7 +48,7 @@ function NewOrderCard({ order, busy, onAccept, onRefuse }) {
         {order.itens.map((item, index) => (
           <li key={`${item.produtoId}-${index}`}>
             {item.quantidade}x {item.nome}
-            {item.escolhas.length > 0 && ` (${describeChoices(item.escolhas)})`}
+            {describeDetails(item) && ` (${describeDetails(item)})`}
           </li>
         ))}
       </ul>

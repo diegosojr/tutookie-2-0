@@ -174,6 +174,12 @@ export default {
             properties: {
               produtoId: { type: 'string', example: 'COLE-AQUI-O-ID-DO-PRODUTO' },
               quantidade: { type: 'integer', example: 2 },
+              complementos: {
+                type: 'array',
+                description: 'Ids das opções de tamanho e complemento escolhidas',
+                example: [],
+                items: { type: 'string' },
+              },
               escolhas: {
                 type: 'array',
                 description: 'Só nos combos: os sabores de cada combo',

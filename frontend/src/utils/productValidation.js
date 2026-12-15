@@ -10,6 +10,7 @@ export const FIELD_ORDER = [
   'categoriaId',
   'preco',
   'precoPromocional',
+  'complementos',
   'comboQuantidade',
   'comboMaxPorSabor',
   'comboProdutos',
@@ -73,8 +74,13 @@ export function validateProduct(values, categoryIds) {
     errors.categoriaId = 'Selecione uma categoria válida.'
   }
 
+  // Com tamanhos, o preço vem deles (e não há preço promocional)
+  const hasSizes = values.complementos.some((group) => group.tipo === 'tamanho')
+
   const preco = parsePrice(values.preco)
-  if (preco === null) {
+  if (hasSizes) {
+    // nada a conferir
+  } else if (preco === null) {
     errors.preco = 'Informe o preço.'
   } else if (Number.isNaN(preco)) {
     errors.preco = 'Digite um preço válido, como 14,50.'
@@ -85,7 +91,7 @@ export function validateProduct(values, categoryIds) {
   }
 
   const promo = parsePrice(values.precoPromocional)
-  if (promo !== null) {
+  if (promo !== null && !hasSizes) {
     if (Number.isNaN(promo)) {
       errors.precoPromocional =
         'Digite um preço promocional válido, como 12,00.'

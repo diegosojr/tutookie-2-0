@@ -1,3 +1,4 @@
+import { describeComplements } from './complements.js'
 import { formatPrice } from './format.js'
 import { formatDateTime, formatPhone, isPickup } from './orders.js'
 import { describeChange, paymentLabel } from './whatsapp.js'
@@ -66,8 +67,11 @@ function addressBlock(order) {
 }
 
 function itemBlock(item) {
-  const choices = (item.escolhas ?? [])
-    .map((choice) => line(`- ${choice.quantidade}x ${choice.nome}`, 'choice'))
+  const choices = [
+    ...describeComplements(item.complementos),
+    ...(item.escolhas ?? []).map((choice) => `${choice.quantidade}x ${choice.nome}`),
+  ]
+    .map((text) => line(`- ${text}`, 'choice'))
     .join('')
   return row(`${item.quantidade} ${item.nome}`, formatPrice(item.subtotal), 'item') + choices
 }
@@ -171,7 +175,14 @@ export const SAMPLE_ORDER = {
     referencia: 'Ao lado da padaria',
   },
   itens: [
-    { nome: 'Cookie de exemplo', quantidade: 4, subtotal: 56, escolhas: [] },
+    {
+      nome: 'Cookie de exemplo',
+      quantidade: 4,
+      subtotal: 56,
+      complementos: [
+        { grupo: 'Tamanho', nome: '250 g', tipo: 'tamanho', preco: 14 },
+      ],
+    },
     {
       nome: 'Combo de exemplo',
       quantidade: 1,

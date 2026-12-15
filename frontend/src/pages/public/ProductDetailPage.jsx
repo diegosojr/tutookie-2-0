@@ -8,7 +8,9 @@ import {
 } from '../../services/productService.js'
 import { formatPrice } from '../../utils/format.js'
 import { hasActivePromotion, getDiscountPercent } from '../../utils/product.js'
+import { hasPriceRange } from '../../utils/complements.js'
 import ComboBuilder from '../../components/ComboBuilder.jsx'
+import ComplementPicker from '../../components/ComplementPicker.jsx'
 import StatusMessage from '../../components/StatusMessage.jsx'
 import { formatLead } from '../../utils/schedule.js'
 
@@ -66,8 +68,10 @@ function ProductDetailPage() {
     'Sem categoria'
   const onSale = hasActivePromotion(item)
 
-  function handleAdd(chosenProduct = item, choices = []) {
-    addItem(chosenProduct, 1, choices)
+  const hasComplements = item.complementos.length > 0
+
+  function handleAdd(chosenProduct = item, choices = [], complements = []) {
+    addItem(chosenProduct, 1, choices, complements)
     setAdded(true)
   }
 
@@ -110,7 +114,10 @@ function ProductDetailPage() {
               </span>
             </>
           ) : (
-            <span>{formatPrice(item.preco)}</span>
+            <span>
+              {hasPriceRange(item) && <small>A partir de </small>}
+              {formatPrice(item.preco)}
+            </span>
           )}
         </p>
 
@@ -133,8 +140,12 @@ function ProductDetailPage() {
           <ComboBuilder key={item.id} product={item} onAdd={handleAdd} />
         )}
 
+        {item.disponivel && hasComplements && (
+          <ComplementPicker key={item.id} product={item} onAdd={handleAdd} />
+        )}
+
         <div className="product-detail__actions">
-          {item.disponivel && !item.combo && (
+          {item.disponivel && !item.combo && !hasComplements && (
             <button type="button" className="btn" onClick={() => handleAdd()}>
               Adicionar ao carrinho
             </button>

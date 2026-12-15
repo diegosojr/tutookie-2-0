@@ -42,10 +42,10 @@ Cupom (vale para o site todo, para categorias ou para produtos escolhidos)
 
 | Entidade | Campos |
 |---|---|
-| **Categoria** | `nome` (único), `descricao` |
-| **Produto** | `nome` (único), `descricao`, `preco`, `precoPromocional`, `imagem`, `categoria` (referência), `etiqueta`, `disponivel`, `porEncomenda`, `antecedenciaHoras`, `combo` (só nos combos: `quantidade`, `maxPorSabor` e `produtos`) |
+| **Categoria** | `nome` (único), `descricao`, `ordem` (posição na loja) |
+| **Produto** | `nome` (único), `descricao`, `preco`, `precoPromocional`, `imagem`, `categoria` (referência), `etiqueta`, `disponivel`, `porEncomenda`, `antecedenciaHoras`, `ordem` (posição na loja), `combo` (só nos combos: `quantidade`, `maxPorSabor` e `produtos`), `complementos` (grupos de tamanhos, que definem o preço, ou de adicionais, que somam a ele) |
 | **Usuário** | `nome`, `email` (único), `senha` (guardada com hash), `perfil` |
-| **Pedido** | `numero` (sequencial), `usuario`, `cliente`, `tipoEntrega`, `endereco` (com `referencia`), `itens` (com `escolhas` nos combos), `subtotal`, `cupom`, `desconto`, `taxaEntrega`, `total`, `pagamento`, `trocoPara`, `pago`, `status`, `agendamento`, `observacao` |
+| **Pedido** | `numero` (sequencial), `usuario`, `cliente`, `tipoEntrega`, `endereco` (com `referencia`), `itens` (com `escolhas` nos combos e `complementos` nos produtos), `subtotal`, `cupom`, `desconto`, `taxaEntrega`, `total`, `pagamento`, `trocoPara`, `pago`, `status`, `agendamento`, `observacao` |
 | **Cupom** | `codigo` (único), `tipo`, `valor`, `escopo`, `categorias`, `produtos`, `pedidoMinimo`, `validoAte`, `limiteUsos`, `usos`, `ativo` |
 | **Bairro** | `nome` (único), `taxa`, `ativo` |
 | **Loja** | `whatsapp`, `pixChave`, `pixNome`, `horarios` (7 dias), `fechadaTemporariamente`, `retiradaAtiva`, `retiradaEndereco`, `retiradaReferencia` |
@@ -187,6 +187,7 @@ Base: `http://localhost:3000/api`. Documentação interativa: `http://localhost:
 | `GET /categorias` | Público | Lista categorias (com total de produtos) |
 | `GET /categorias/:id` | Público | Detalha uma categoria |
 | `POST /categorias` | Admin | Cria categoria |
+| `PUT /categorias/ordem` e `PUT /produtos/ordem` | Admin | Muda a ordem em que aparecem na loja (`{ ids }`) |
 | `PUT /categorias/:id` | Admin | Edita categoria |
 | `DELETE /categorias/:id` | Admin | Exclui categoria (bloqueado se tiver produtos) |
 | `GET /produtos` | Público | Lista produtos com filtros e paginação |

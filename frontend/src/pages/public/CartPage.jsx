@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { useCart } from '../../hooks/useCart.js'
 import { formatPrice } from '../../utils/format.js'
-import { describeChoices } from '../../utils/product.js'
+import { describeDetails } from '../../utils/product.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 import { formatLead } from '../../utils/schedule.js'
 
@@ -52,8 +52,8 @@ function CartPage() {
               <p className="cart-item__name">
                 <Link to={`/produto/${item.productId}`}>{item.nome}</Link>
               </p>
-              {item.escolhas.length > 0 && (
-                <p className="item-choices">{describeChoices(item.escolhas)}</p>
+              {describeDetails(item) && (
+                <p className="item-choices">{describeDetails(item)}</p>
               )}
 
               <div className="cart-item__row">

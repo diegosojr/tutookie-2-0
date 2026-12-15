@@ -1,7 +1,7 @@
 import { formatPrice } from '../utils/format.js'
-import { describeChoices } from '../utils/product.js'
+import { describeDetails } from '../utils/product.js'
 
-// Itens de um pedido já feito, com os sabores dos combos.
+// Itens de um pedido já feito, com os sabores dos combos e os complementos.
 function OrderLines({ items }) {
   return (
     <ul className="summary__lines">
@@ -9,8 +9,8 @@ function OrderLines({ items }) {
         <li key={`${item.produtoId}-${index}`} className="summary__row">
           <span>
             {item.quantidade}x {item.nome}
-            {item.escolhas?.length > 0 && (
-              <span className="item-choices">{describeChoices(item.escolhas)}</span>
+            {describeDetails(item) && (
+              <span className="item-choices">{describeDetails(item)}</span>
             )}
           </span>
           <span>{formatPrice(item.subtotal)}</span>
