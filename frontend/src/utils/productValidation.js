@@ -12,6 +12,7 @@ export const FIELD_ORDER = [
   'precoPromocional',
   'etiqueta',
   'imagem',
+  'antecedenciaHoras',
 ]
 
 // Converte o texto digitado em número.
@@ -96,6 +97,20 @@ export function validateProduct(values, categoryIds) {
 
   if (values.etiqueta && !TAGS.includes(values.etiqueta)) {
     errors.etiqueta = 'Selecione uma etiqueta válida.'
+  }
+
+    if (values.porEncomenda) {
+    const hoursText = String(values.antecedenciaHoras ?? '').trim()
+    if (!hoursText) {
+      errors.antecedenciaHoras = 'Informe a antecedência mínima, em horas.'
+    } else if (
+      !/^\d+$/.test(hoursText) ||
+      Number(hoursText) < 1 ||
+      Number(hoursText) > 720
+    ) {
+      errors.antecedenciaHoras =
+        'Digite um número inteiro de horas, entre 1 e 720.'
+    }
   }
 
   return errors

@@ -13,6 +13,12 @@ import {
 } from '../../services/orderService.js'
 import { formatPrice } from '../../utils/format.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
+import {
+  availableSlots,
+  earliestDate,
+  latestDate,
+  formatLead,
+} from '../../utils/schedule.js'
 
 const FIELD_ORDER = [
   'nome',
@@ -21,6 +27,8 @@ const FIELD_ORDER = [
   'numero',
   'complemento',
   'bairroId',
+  'dataAgendamento',
+  'horaAgendamento',
   'pagamento',
   'observacao',
 ]
@@ -40,6 +48,9 @@ const EMPTY_VALUES = {
   bairroId: '',
   pagamento: '',
   observacao: '',
+  entregaTipo: 'imediata',
+  dataAgendamento: '',
+  horaAgendamento: '',
 }
 
 // Dados que já vêm preenchidos: último pedido da conta > dados salvos no
@@ -79,10 +90,14 @@ function buildInitialValues(user, neighborhoods, lastOrder) {
 
 function CheckoutForm({ user, neighborhoods, lastOrder }) {
   const navigate = useNavigate()
-  const { items, subtotal, clear } = useCart()
+    const { items, subtotal, clear, requiresSchedule, scheduleLeadHours } =
+    useCart()
 
   const [values, setValues] = useState(() =>
-    buildInitialValues(user, neighborhoods, lastOrder),
+       ({
+      ...buildInitialValues(user, neighborhoods, lastOrder),
+      entregaTipo: requiresSchedule ? 'agendada' : 'imediata',
+    }),
   )
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState('')
@@ -92,10 +107,21 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
   const selected = neighborhoods.find((n) => n.id === values.bairroId)
   const fee = selected ? selected.taxa : 0
   const total = Math.round((subtotal + fee) * 100) / 100
+  const slots = availableSlots(values.dataAgendamento, scheduleLeadHours)
 
   function handleChange(event) {
     const { name, value } = event.target
-    setValues((current) => ({ ...current, [name]: value }))
+        setValues((current) => {
+      const next = { ...current, [name]: value }
+      // Se mudou a data e o horário escolhido não existe nela, limpa o horário
+      if (
+        name === 'dataAgendamento' &&
+        !availableSlots(value, scheduleLeadHours).includes(next.horaAgendamento)
+      ) {
+        next.horaAgendamento = ''
+      }
+      return next
+    })
     setErrors((current) => ({ ...current, [name]: undefined, itens: undefined }))
     setSubmitError('')
   }
@@ -109,7 +135,11 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
     try {
       // Quem valida tudo (e calcula preços, taxa e total) é a API
       const order = await createOrder({
-        ...values,
+         ...values,
+        dataAgendamento:
+          values.entregaTipo === 'agendada' ? values.dataAgendamento : '',
+        horaAgendamento:
+          values.entregaTipo === 'agendada' ? values.horaAgendamento : '',
         itens: items.map((item) => ({
           produtoId: item.productId,
           quantidade: item.quantidade,
@@ -244,7 +274,81 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
             </div>
           </div>
         </fieldset>
+        <fieldset>
+          <legend>Quando você quer receber?</legend>
+          <div className="pay-options">
+            <label className="pay-option">
+              <input
+                type="radio"
+                name="entregaTipo"
+                value="imediata"
+                checked={values.entregaTipo === 'imediata'}
+                onChange={handleChange}
+                disabled={requiresSchedule}
+              />
+              Assim que possível
+            </label>
+            <label className="pay-option">
+              <input
+                type="radio"
+                name="entregaTipo"
+                value="agendada"
+                checked={values.entregaTipo === 'agendada'}
+                onChange={handleChange}
+              />
+              Agendar data e horário
+            </label>
+          </div>
 
+          {requiresSchedule && (
+            <p className="field__hint">
+              Seu carrinho tem produtos sob encomenda: é preciso agendar com pelo
+              menos {formatLead(scheduleLeadHours)} de antecedência.
+            </p>
+          )}
+
+          {values.entregaTipo === 'agendada' && (
+            <>
+              <div className="form-row schedule-fields">
+                <div className="field">
+                  <label htmlFor="pedido-dataAgendamento">Data</label>
+                  <input
+                    type="date"
+                    min={earliestDate(scheduleLeadHours)}
+                    max={latestDate()}
+                    {...fieldProps('dataAgendamento')}
+                  />
+                  {renderError('dataAgendamento')}
+                </div>
+
+                <div className="field">
+                  <label htmlFor="pedido-horaAgendamento">Horário</label>
+                  <select
+                    {...fieldProps('horaAgendamento')}
+                    disabled={!values.dataAgendamento}
+                  >
+                    <option value="">
+                      {!values.dataAgendamento
+                        ? 'Escolha a data primeiro'
+                        : slots.length > 0
+                          ? 'Selecione o horário'
+                          : 'Sem horários nesta data'}
+                    </option>
+                    {slots.map((time) => (
+                      <option key={time} value={time}>
+                        {time}
+                      </option>
+                    ))}
+                  </select>
+                  {renderError('horaAgendamento')}
+                </div>
+              </div>
+              <p className="field__hint">
+                Entregas de 08:00 às 22:00, de 30 em 30 minutos.
+              </p>
+            </>
+          )}
+        </fieldset>
         <fieldset>
           <legend>Forma de pagamento</legend>
           <div className="pay-options">

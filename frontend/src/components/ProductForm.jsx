@@ -20,6 +20,10 @@ function buildInitialValues(product) {
     etiqueta: product?.etiqueta ?? '',
     disponivel: product?.disponivel ?? true,
     imagem: product?.imagem ?? '',
+    porEncomenda: product?.porEncomenda ?? false,
+    antecedenciaHoras: product?.antecedenciaHoras
+      ? String(product.antecedenciaHoras)
+      : '',
   }
 }
 
@@ -95,6 +99,10 @@ function ProductForm({ product, categories, onSubmit, submitLabel }) {
         imagem: values.imagem,
         etiqueta: values.etiqueta,
         disponivel: values.disponivel,
+        porEncomenda: values.porEncomenda,
+        antecedenciaHoras: values.porEncomenda
+          ? Number(values.antecedenciaHoras)
+          : 0,
       })
         } catch (error) {
       if (error.errors) {
@@ -326,7 +334,49 @@ function ProductForm({ product, categories, onSubmit, submitLabel }) {
         />
         <label htmlFor="campo-disponivel">Produto disponível para venda</label>
       </div>
+      <div className="field field--check">
+        <input
+          id="campo-porEncomenda"
+          name="porEncomenda"
+          type="checkbox"
+          checked={values.porEncomenda}
+          onChange={(event) => setField('porEncomenda', event.target.checked)}
+        />
+        <label htmlFor="campo-porEncomenda">
+          Vender apenas por agendamento (sob encomenda)
+        </label>
+      </div>
 
+      {values.porEncomenda && (
+        <div className="field">
+          <label htmlFor="campo-antecedenciaHoras">
+            Antecedência mínima (horas) <span aria-hidden="true">*</span>
+          </label>
+          <input
+            id="campo-antecedenciaHoras"
+            name="antecedenciaHoras"
+            type="text"
+            inputMode="numeric"
+            value={values.antecedenciaHoras}
+            onChange={handleChange}
+            aria-required="true"
+            aria-invalid={errors.antecedenciaHoras ? 'true' : undefined}
+            aria-describedby={describedBy(
+              'antecedenciaHoras',
+              'dica-antecedenciaHoras',
+            )}
+          />
+          <p className="field__hint" id="dica-antecedenciaHoras">
+            Exemplo: 24 = o cliente só agenda com 1 dia de antecedência. 48 = 2
+            dias.
+          </p>
+          {errors.antecedenciaHoras && (
+            <p className="field__error" id="erro-antecedenciaHoras">
+              {errors.antecedenciaHoras}
+            </p>
+          )}
+        </div>
+      )}
       <div className="form-actions">
         <button
           type="submit"

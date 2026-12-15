@@ -1,4 +1,5 @@
 import { formatPrice } from './format.js'
+import { formatSchedule } from './schedule.js'
 
 const PAYMENT_LABELS = {
   pix: 'Pix',
@@ -39,6 +40,9 @@ export function buildWhatsAppMessage(order) {
     `Entrega (${address.bairro}): ${formatPrice(order.taxaEntrega)}`,
     `Total: ${formatPrice(order.total)}`,
     `Pagamento: ${paymentLabel(order.pagamento)}`,
+    order.agendamento
+      ? `Entrega agendada para: ${formatSchedule(order.agendamento)}`
+      : 'Entrega: o quanto antes',
     '',
     `Endereço: ${fullAddress}`,
     `Telefone: ${order.cliente.telefone}`,

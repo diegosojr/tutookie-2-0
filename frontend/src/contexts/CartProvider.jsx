@@ -58,7 +58,8 @@ export function CartProvider({ children }) {
             ? {
                 ...item,
                 nome: product.nome,
-                preco: unit,
+                porEncomenda: Boolean(product.porEncomenda),
+                antecedenciaHoras: Number(product.antecedenciaHoras) || 0,
                 quantidade: clampQuantity(item.quantidade + quantity),
               }
             : item,
@@ -101,6 +102,12 @@ export function CartProvider({ children }) {
         items.reduce((sum, item) => sum + item.preco * item.quantidade, 0),
       ),
       maxQuantity: MAX_QUANTITY,
+      requiresSchedule: items.some((item) => item.porEncomenda),
+      scheduleLeadHours: items.reduce(
+        (max, item) =>
+          item.porEncomenda ? Math.max(max, item.antecedenciaHoras || 0) : max,
+        0,
+      ),
       addItem,
       setQuantity,
       removeItem,

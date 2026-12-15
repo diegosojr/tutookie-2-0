@@ -10,6 +10,7 @@ import {
   formatDateTime,
 } from '../../utils/orders.js'
 import { paymentLabel } from '../../utils/whatsapp.js'
+import { formatSchedule } from '../../utils/schedule.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 import Pagination from '../../components/Pagination.jsx'
 
@@ -81,6 +82,7 @@ function AdminOrdersPage() {
                   <th scope="col">Data</th>
                   <th scope="col">Cliente</th>
                   <th scope="col">Bairro</th>
+                  <th scope="col">Entrega</th>
                   <th scope="col">Pagamento</th>
                   <th scope="col">Total</th>
                   <th scope="col">Status</th>
@@ -96,6 +98,11 @@ function AdminOrdersPage() {
                     <td>{formatDateTime(order.criadoEm)}</td>
                     <td>{order.cliente.nome}</td>
                     <td>{order.endereco.bairro}</td>
+                    <td>
+                      {order.agendamento
+                        ? formatSchedule(order.agendamento)
+                        : 'O quanto antes'}
+                    </td>
                     <td>{paymentLabel(order.pagamento)}</td>
                     <td>{formatPrice(order.total)}</td>
                     <td>

@@ -2,10 +2,21 @@ import { Link } from 'react-router'
 import { useCart } from '../../hooks/useCart.js'
 import { formatPrice } from '../../utils/format.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
+import { formatLead } from '../../utils/schedule.js'
 
 function CartPage() {
-  const { items, count, subtotal, maxQuantity, setQuantity, removeItem, clear } =
-    useCart()
+  const {
+    items,
+    count,
+    subtotal,
+    maxQuantity,
+    setQuantity,
+    removeItem,
+    clear,
+    requiresSchedule,
+    scheduleLeadHours,
+  } =
+      useCart()
 
   if (items.length === 0) {
     return (
@@ -96,6 +107,14 @@ function CartPage() {
             bairro.
           </p>
 
+          {requiresSchedule && (
+            <p className="summary__note">
+              Há produtos sob encomenda no carrinho: na finalização você escolhe
+              a data e o horário, com pelo menos{' '}
+              {formatLead(scheduleLeadHours)} de antecedência.
+            </p>
+          )}
+          
           <div className="summary__actions">
             <Link to="/finalizar-compra" className="btn">
               Finalizar compra

@@ -285,3 +285,18 @@
 .pix-box .btn {
   justify-self: start;
 }
+
+.made-to-order {
+  margin: 0 0 var(--space-3);
+  padding: 0.25rem 0.6rem;
+  border: 1px dashed var(--color-chocolate);
+  border-radius: var(--radius-md);
+  background: var(--color-cream);
+  color: var(--color-chocolate);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.schedule-fields {
+  margin-top: var(--space-4);
+}

@@ -4,6 +4,7 @@ import { useAsyncData } from '../../hooks/useAsyncData.js'
 import { getStore, getLastOrder } from '../../services/orderService.js'
 import { formatPrice } from '../../utils/format.js'
 import { paymentLabel } from '../../utils/whatsapp.js'
+import { formatSchedule } from '../../utils/schedule.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 import PaymentDialog from '../../components/PaymentDialog.jsx'
 
@@ -73,6 +74,12 @@ function OrderPlacedPage() {
         </p>
         <p className="summary__note">
           Pagamento: {paymentLabel(order.pagamento)}
+          {order.agendamento && (
+            <>
+              <br />
+              Entrega agendada para: {formatSchedule(order.agendamento)}
+            </>
+          )}
           <br />
           Entrega em: {address.rua}, {address.numero}
           {address.complemento ? ` (${address.complemento})` : ''} —{' '}

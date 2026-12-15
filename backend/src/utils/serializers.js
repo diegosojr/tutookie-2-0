@@ -34,6 +34,8 @@ export function toProduct(product) {
     categoriaNome: populated ? p.categoria.nome : undefined,
     etiqueta: p.etiqueta ?? '',
     disponivel: p.disponivel,
+    porEncomenda: p.porEncomenda ?? false,
+    antecedenciaHoras: p.antecedenciaHoras ?? 0,
   }
 }
 
@@ -79,6 +81,7 @@ export function toOrder(order) {
     pagamento: o.pagamento,
     status: o.status,
     observacao: o.observacao ?? '',
+    agendamento: o.agendamento ?? null,
     criadoEm: o.createdAt,
   }
 }

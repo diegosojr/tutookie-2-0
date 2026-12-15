@@ -61,6 +61,8 @@ function pickFields(body = {}) {
     'imagem',
     'etiqueta',
     'disponivel',
+    'porEncomenda',
+    'antecedenciaHoras',
   ]
   for (const field of fields) {
     if (body[field] !== undefined) data[field] = body[field]

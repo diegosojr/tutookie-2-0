@@ -12,6 +12,7 @@ import {
   whatsappToCustomer,
 } from '../../utils/orders.js'
 import { paymentLabel } from '../../utils/whatsapp.js'
+import { formatSchedule } from '../../utils/schedule.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 
 function AdminOrderDetailPage() {
@@ -165,6 +166,14 @@ function AdminOrderDetailPage() {
             <div>
               <dt>Bairro</dt>
               <dd>{address.bairro}</dd>
+            </div>
+            <div>
+              <dt>Quando</dt>
+              <dd>
+                {item.agendamento
+                  ? `Agendado: ${formatSchedule(item.agendamento)}`
+                  : 'O quanto antes'}
+              </dd>
             </div>
             <div>
               <dt>Pagamento</dt>

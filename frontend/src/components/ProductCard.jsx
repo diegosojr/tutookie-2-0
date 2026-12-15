@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useCart } from '../hooks/useCart.js'
 import { formatPrice } from '../utils/format.js'
+import { formatLead } from '../utils/schedule.js'
 
 function ProductCard({ product }) {
   const { addItem } = useCart()
@@ -43,6 +44,12 @@ function ProductCard({ product }) {
           </Link>
         </h3>
         <p className="product-card__desc">{product.descricao}</p>
+        {product.porEncomenda && (
+          <p className="made-to-order">
+            Sob encomenda · agende com {formatLead(product.antecedenciaHoras)}{' '}
+            de antecedência
+          </p>
+        )}
 
         <p className="product-card__price">
           {hasPromo ? (
@@ -69,7 +76,11 @@ function ProductCard({ product }) {
               onClick={handleAdd}
               aria-label={`Adicionar ${product.nome} ao carrinho`}
             >
-              {added ? 'Adicionado ✓' : 'Adicionar'}
+              {added
+                ? 'Adicionado ✓'
+                : product.porEncomenda
+                  ? 'Encomendar'
+                  : 'Adicionar'}
             </button>
             <span className="visually-hidden" role="status">
               {added ? `${product.nome} adicionado ao carrinho` : ''}

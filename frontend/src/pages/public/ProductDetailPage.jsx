@@ -9,6 +9,7 @@ import {
 import { formatPrice } from '../../utils/format.js'
 import { hasActivePromotion, getDiscountPercent } from '../../utils/product.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
+import { formatLead } from '../../utils/schedule.js'
 
 function ProductDetailPage() {
   // "id" vem da rota dinâmica /produto/:id
@@ -119,6 +120,13 @@ function ProductDetailPage() {
         </p>
 
         <p>{item.descricao}</p>
+
+        {item.porEncomenda && (
+          <p className="made-to-order">
+            Sob encomenda · agende com {formatLead(item.antecedenciaHoras)} de
+            antecedência
+          </p>
+        )}
 
         <div className="product-detail__actions">
           {item.disponivel && (

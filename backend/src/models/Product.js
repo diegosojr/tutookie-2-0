@@ -47,6 +47,10 @@ const productSchema = new mongoose.Schema(
       default: '',
     },
     disponivel: { type: Boolean, default: true },
+    // Sob encomenda: só pode ser comprado com agendamento
+    porEncomenda: { type: Boolean, default: false },
+    // Antecedência mínima do agendamento, em horas (1 a 720)
+    antecedenciaHoras: { type: Number, default: 0 },
     busca: { type: String, select: false },
   },
   { timestamps: true },
@@ -66,6 +70,19 @@ productSchema.pre('validate', function () {
       'precoPromocional',
       'O preço promocional deve ser maior que zero e menor que o preço original.',
     )
+  }
+
+  // Sob encomenda exige a antecedência; fora disso, ela fica zerada
+  if (this.porEncomenda) {
+    const hours = this.antecedenciaHoras
+    if (!Number.isInteger(hours) || hours < 1 || hours > 720) {
+      this.invalidate(
+        'antecedenciaHoras',
+        'Informe a antecedência mínima em horas, de 1 a 720.',
+      )
+    }
+  } else {
+    this.antecedenciaHoras = 0
   }
 })
 

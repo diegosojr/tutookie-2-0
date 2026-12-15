@@ -46,6 +46,8 @@ const orderSchema = new mongoose.Schema(
     pagamento: { type: String, enum: PAYMENTS, required: true },
     status: { type: String, enum: STATUSES, default: 'novo' },
     observacao: { type: String, default: '' },
+    // Entrega agendada (vazio = o quanto antes)
+    agendamento: { type: Date, default: null },
   },
   { timestamps: true },
 )

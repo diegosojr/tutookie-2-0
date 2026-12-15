@@ -6,6 +6,7 @@ import { nextSequence } from '../models/Counter.js'
 import { httpError } from '../utils/httpError.js'
 import { assertValidId } from '../utils/validateId.js'
 import { toOrder } from '../utils/serializers.js'
+import { parseSchedule, MAX_DAYS_AHEAD } from '../utils/schedule.js'
 
 const money = (value) => Math.round(Number(value) * 100) / 100
 const isId = (value) =>
@@ -98,6 +99,8 @@ export async function createOrder(req, res) {
 
   // Produtos: precisam existir e estar disponíveis. O preço vem do banco.
   const lines = []
+  let mustSchedule = false // algum produto é sob encomenda?
+  let leadHours = 0 // maior antecedência exigida no carrinho
   if (!errors.itens) {
     const products = await Product.find({ _id: { $in: [...wanted.keys()] } })
     const byId = new Map(products.map((product) => [String(product._id), product]))
@@ -115,6 +118,10 @@ export async function createOrder(req, res) {
       const unit = money(
         hasPromotion(product) ? product.precoPromocional : product.preco,
       )
+            if (product.porEncomenda) {
+        mustSchedule = true
+        leadHours = Math.max(leadHours, Number(product.antecedenciaHoras) || 0)
+      }
       lines.push({
         produto: product._id,
         nome: product.nome,
@@ -122,6 +129,34 @@ export async function createOrder(req, res) {
         quantidade: quantity,
         subtotal: money(unit * quantity),
       })
+    }
+  }
+
+    // Agendamento: obrigatório se houver produto sob encomenda
+  const dataAgendamento = text(body.dataAgendamento)
+  const horaAgendamento = text(body.horaAgendamento)
+  let agendamento = null
+
+  if (dataAgendamento || horaAgendamento || mustSchedule) {
+    const when = parseSchedule(dataAgendamento, horaAgendamento)
+    const now = Date.now()
+
+    if (!dataAgendamento) {
+      errors.dataAgendamento = 'Escolha a data da entrega.'
+    } else if (!horaAgendamento) {
+      errors.horaAgendamento = 'Escolha o horário da entrega.'
+    } else if (!when) {
+      errors.dataAgendamento =
+        'Data ou horário inválido. Entregas de 08:00 às 22:00, de 30 em 30 minutos.'
+    } else if (when.getTime() < now + leadHours * 3600000) {
+      errors.dataAgendamento =
+        leadHours > 0
+          ? `Os produtos sob encomenda exigem agendamento com pelo menos ${leadHours} hora(s) de antecedência.`
+          : 'Escolha uma data e um horário que ainda não passaram.'
+    } else if (when.getTime() > now + MAX_DAYS_AHEAD * 86400000) {
+      errors.dataAgendamento = `O agendamento pode ser feito com até ${MAX_DAYS_AHEAD} dias de antecedência.`
+    } else {
+      agendamento = when
     }
   }
 
@@ -142,6 +177,7 @@ export async function createOrder(req, res) {
     taxaEntrega,
     total: money(subtotal + taxaEntrega),
     pagamento: body.pagamento,
+    agendamento,
     observacao,
   })
 
