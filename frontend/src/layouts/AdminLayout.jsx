@@ -1,9 +1,11 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '../hooks/useAuth.js'
+import { usePanelApp } from '../hooks/usePanelApp.js'
 
 function AdminLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  usePanelApp()
 
   function handleLogout() {
     logout()

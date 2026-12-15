@@ -368,6 +368,8 @@ Além dos requisitos da entrega, a loja já funciona como e-commerce simples:
 
 3. Abra o painel pelo atalho, entre com a conta de admin e, em **Impressora**, marque **Este computador imprime os pedidos aceitos**, escolha a largura do papel e use **Imprimir teste**. Se saírem símbolos estranhos no começo do cupom (acontece em impressoras portáteis), aumente a **Proteção no começo do cupom**.
 
+No iPhone, entre no painel pelo Safari e use **Compartilhar → Adicionar à Tela de Início**: o painel ganha um ícone e abre em tela cheia. O aviso de pedido só toca com ele aberto na tela.
+
 O script também desliga o rodapé do Chrome no painel, que fazia a impressora puxar papel em branco. O painel precisa ficar aberto (pode estar minimizado). Sem o atalho também funciona, mas o navegador pede confirmação a cada impressão, e é preciso desmarcar **Cabeçalhos e rodapés** nessa janela. Depois de publicar o site, rode o script com `-Url "https://endereco-do-site/admin"`.
 
 ### Combos
