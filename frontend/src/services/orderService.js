@@ -32,8 +32,30 @@ export function createOrder(data) {
   return request('/pedidos', { method: 'POST', body: data })
 }
 
-export function listMyOrders() {
-  return request('/pedidos/meus')
+// Confere o cupom e devolve { codigo, tipo, valor, desconto, freteGratis }
+export function checkCoupon(codigo, itens) {
+  return request('/cupons/validar', { method: 'POST', body: { codigo, itens } })
+}
+
+// Pedidos do cliente logado: { data, page, limit, total, totalPages }
+export function listMyOrders({ pagina = 1, limite = 10 } = {}) {
+  return request(`/pedidos/meus?pagina=${pagina}&limite=${limite}`)
+}
+
+// Último pedido da conta (null se ainda não há nenhum)
+export async function getMyLastOrder() {
+  const result = await listMyOrders({ limite: 1 })
+  return result.data[0] ?? null
+}
+
+// Devolve null quando o pedido não existe ou é de outra pessoa
+export async function getMyOrder(id) {
+  try {
+    return await request(`/pedidos/${encodeURIComponent(id)}`)
+  } catch (error) {
+    if (error.status === 404 || error.status === 403) return null
+    throw error
+  }
 }
 
 

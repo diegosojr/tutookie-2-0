@@ -120,7 +120,9 @@ export async function listProducts(req, res) {
     totalPages,
   )
 
+  // resumo=1: sem as imagens (usado nas listas de escolha do painel)
   const products = await Product.find(filter)
+    .select(req.query.resumo === '1' ? '-imagem' : '')
     .sort({ createdAt: 1, _id: 1 })
     .skip((page - 1) * limit)
     .limit(limit)

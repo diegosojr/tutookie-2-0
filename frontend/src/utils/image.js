@@ -1,6 +1,6 @@
 // PROCESSAMENTO DE IMAGENS ENVIADAS PELO ADMIN
-// A imagem é reduzida e comprimida antes de ser salva, porque o
-// localStorage tem um limite pequeno de espaço (cerca de 5 MB no total).
+// A imagem é reduzida e comprimida antes de ser enviada, para o site
+// continuar rápido e não ocupar muito espaço no banco de dados.
 
 export const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 export const MAX_FILE_SIZE_MB = 5

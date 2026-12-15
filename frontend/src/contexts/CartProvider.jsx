@@ -45,9 +45,14 @@ export function CartProvider({ children }) {
   const addItem = useCallback((product, quantity = 1) => {
     // Guardamos só o necessário (sem a imagem) para não lotar o armazenamento.
     // O preço final é sempre recalculado pelo servidor ao fechar o pedido.
-    const unit = money(
-      hasActivePromotion(product) ? product.precoPromocional : product.preco,
-    )
+    const details = {
+      nome: product.nome,
+      preco: money(
+        hasActivePromotion(product) ? product.precoPromocional : product.preco,
+      ),
+      porEncomenda: Boolean(product.porEncomenda),
+      antecedenciaHoras: Number(product.antecedenciaHoras) || 0,
+    }
 
     setItems((current) => {
       const found = current.find((item) => item.productId === product.id)
@@ -57,9 +62,7 @@ export function CartProvider({ children }) {
           item.productId === product.id
             ? {
                 ...item,
-                nome: product.nome,
-                porEncomenda: Boolean(product.porEncomenda),
-                antecedenciaHoras: Number(product.antecedenciaHoras) || 0,
+                ...details,
                 quantidade: clampQuantity(item.quantidade + quantity),
               }
             : item,
@@ -70,8 +73,7 @@ export function CartProvider({ children }) {
         ...current,
         {
           productId: product.id,
-          nome: product.nome,
-          preco: unit,
+          ...details,
           quantidade: clampQuantity(quantity),
         },
       ]

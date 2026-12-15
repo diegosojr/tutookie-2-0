@@ -1,6 +1,7 @@
 const DUPLICATE_MESSAGES = {
   nome: 'Já existe um registro com esse nome.',
   email: 'Já existe uma conta com esse e-mail.',
+  codigo: 'Já existe um cupom com esse nome.',
 }
 
 // Todo erro do servidor passa por aqui e vira uma resposta organizada.

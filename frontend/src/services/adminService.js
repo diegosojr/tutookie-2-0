@@ -1,6 +1,6 @@
 import { request } from './api.js'
 
-// Chamadas do painel administrativo: bairros, pedidos e dados da loja.
+// Chamadas do painel administrativo: bairros, pedidos, cupons e dados da loja.
 // (A lista de bairros e a leitura da loja estão em orderService.js.)
 
 // Transforma { status: 'novo', pagina: 2 } em "?status=novo&pagina=2" (ignora vazios).
@@ -32,9 +32,22 @@ export function deleteNeighborhood(id) {
 }
 
 // ---------- Pedidos ----------
-// Devolve { data, page, limit, total, totalPages }
+// Devolve { data, page, limit, total, totalPages, resumo, bairros }
 export function listOrders(params) {
   return request(`/pedidos${buildQuery(params)}`)
+}
+
+// Baixa a planilha (CSV) com todos os pedidos filtrados
+export async function downloadOrders(params) {
+  const file = await request(`/pedidos/exportar${buildQuery(params)}`, {
+    as: 'blob',
+  })
+  const url = URL.createObjectURL(file)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'pedidos-tutookie.csv'
+  link.click()
+  URL.revokeObjectURL(url)
 }
 
 // Devolve null quando o pedido não existe
@@ -58,6 +71,50 @@ export function updateOrderStatus(id, status) {
 export async function getNewOrdersCount() {
   const data = await request('/pedidos?status=novo&limite=1')
   return data.total
+}
+
+// ---------- Cupons ----------
+export function listCoupons() {
+  return request('/cupons')
+}
+
+// Devolve null quando o cupom não existe
+export async function getCoupon(id) {
+  try {
+    return await request(`/cupons/${encodeURIComponent(id)}`)
+  } catch (error) {
+    if (error.status === 404) return null
+    throw error
+  }
+}
+
+export function createCoupon(data) {
+  return request('/cupons', { method: 'POST', body: data })
+}
+
+export function updateCoupon(id, data) {
+  return request(`/cupons/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: data,
+  })
+}
+
+export function deleteCoupon(id) {
+  return request(`/cupons/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+// Todos os produtos, sem as imagens (para escolher onde o cupom vale)
+export async function listAllProducts() {
+  const products = []
+  let page = 1
+  let totalPages = 1
+  while (page <= totalPages) {
+    const result = await request(`/produtos?resumo=1&limite=50&pagina=${page}`)
+    products.push(...result.data)
+    totalPages = result.totalPages
+    page += 1
+  }
+  return products
 }
 
 // ---------- Dados da loja ----------

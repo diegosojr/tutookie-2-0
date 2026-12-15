@@ -36,14 +36,20 @@ administrador (cadastra, edita e exclui produtos e categorias).
 Categoria 1 ────────< N Produto
 (uma categoria possui vários produtos; cada produto pertence a uma categoria)
 
-Usuário (perfil: admin ou cliente)
+Usuário (perfil: admin ou cliente) 1 ────< N Pedido (ou pedido de visitante)
+Cupom (vale para o site todo, para categorias ou para produtos escolhidos)
 ```
 
 | Entidade | Campos |
 |---|---|
 | **Categoria** | `nome` (único), `descricao` |
-| **Produto** | `nome` (único), `descricao`, `preco`, `precoPromocional`, `imagem`, `categoria` (referência), `etiqueta`, `disponivel` |
+| **Produto** | `nome` (único), `descricao`, `preco`, `precoPromocional`, `imagem`, `categoria` (referência), `etiqueta`, `disponivel`, `porEncomenda`, `antecedenciaHoras` |
 | **Usuário** | `nome`, `email` (único), `senha` (guardada com hash), `perfil` |
+| **Pedido** | `numero` (sequencial), `usuario`, `cliente`, `endereco`, `itens`, `subtotal`, `cupom`, `desconto`, `taxaEntrega`, `total`, `pagamento`, `status`, `agendamento`, `observacao` |
+| **Cupom** | `codigo` (único), `tipo`, `valor`, `escopo`, `categorias`, `produtos`, `pedidoMinimo`, `validoAte`, `limiteUsos`, `usos`, `ativo` |
+| **Bairro** | `nome` (único), `taxa`, `ativo` |
+| **Loja** | `whatsapp`, `pixChave`, `pixNome`, `horarios` (7 dias), `fechadaTemporariamente` |
+| **Imagens da loja** | `logo`, `banner`, `favicon` |
 
 ## Requisitos da entrega e onde estão
 
@@ -65,12 +71,12 @@ tutookie-2-0/
 ├── backend/
 │   ├── src/
 │   │   ├── config/         conexão com o MongoDB
-│   │   ├── controllers/    regras de cada rota (auth, categorias, produtos)
+│   │   ├── controllers/    regras de cada rota (auth, produtos, pedidos, cupons, loja...)
 │   │   ├── docs/           documentação Swagger (OpenAPI)
 │   │   ├── middlewares/    authenticate (401), authorize (403), errorHandler (400/409...)
-│   │   ├── models/         Category, Product, User (Mongoose)
-│   │   ├── routes/         authRoutes, categoryRoutes, productRoutes
-│   │   ├── utils/          funções de apoio
+│   │   ├── models/         Category, Product, User, Order, Coupon, Neighborhood, Store... (Mongoose)
+│   │   ├── routes/         uma por recurso (authRoutes, orderRoutes, couponRoutes...)
+│   │   ├── utils/          funções de apoio (agendamento, cupom, filtros, planilha...)
 │   │   ├── app.js          configuração do Express
 │   │   ├── seed.js         dados iniciais
 │   │   └── server.js       inicialização
@@ -80,8 +86,8 @@ tutookie-2-0/
 │   ├── public/images/      logomarca, banner e ícone padrão
 │   ├── src/
 │   │   ├── components/     Header, CategoryNav, ProductCard, ProductForm, Pagination...
-│   │   ├── contexts/       AuthContext e AuthProvider (Context API)
-│   │   ├── hooks/          useAuth, useAsyncData, useRouteTitle, useFavicon
+│   │   ├── contexts/       login, carrinho e dados da loja (Context API)
+│   │   ├── hooks/          useAuth, useCart, useStore, useAsyncData...
 │   │   ├── layouts/        PublicLayout, AdminLayout
 │   │   ├── pages/          public/ e admin/
 │   │   ├── routes/         ProtectedRoute
@@ -181,6 +187,20 @@ Base: `http://localhost:3000/api`. Documentação interativa: `http://localhost:
 | `POST /produtos` | Admin | Cria produto |
 | `PUT /produtos/:id` | Admin | Edita produto |
 | `DELETE /produtos/:id` | Admin | Exclui produto |
+| `GET /bairros` | Público | Lista bairros e taxas de entrega |
+| `POST`, `PUT` e `DELETE /bairros` | Admin | Gerencia os bairros |
+| `POST /pedidos` | Público | Cria um pedido (visitante ou cliente logado) |
+| `GET /pedidos/meus` | Logado | Histórico do cliente, com paginação |
+| `GET /pedidos/:id` | Dono ou admin | Detalha um pedido |
+| `GET /pedidos` | Admin | Lista pedidos com filtros, totais e paginação |
+| `GET /pedidos/exportar` | Admin | Baixa os pedidos filtrados em planilha CSV |
+| `PATCH /pedidos/:id/status` | Admin | Muda o status do pedido |
+| `POST /cupons/validar` | Público | Confere um cupom e calcula o desconto |
+| `GET`, `POST`, `PUT` e `DELETE /cupons` | Admin | Gerencia os cupons |
+| `GET /loja` | Público | WhatsApp, chave Pix e horário de funcionamento |
+| `PUT /loja` | Admin | Altera os dados e o horário da loja |
+| `GET /loja/imagens` | Público | Logomarca, banner e ícone da aba |
+| `PUT /loja/imagens` | Admin | Altera as imagens da loja |
 
 ### Autorização por perfil
 
@@ -208,9 +228,24 @@ Os erros seguem o formato `{ "message": "...", "errors": { "campo": "mensagem" }
 | `destaque=1` | Somente destaques (disponíveis com etiqueta) |
 | `pagina` | Página (padrão `1`) |
 | `limite` | Itens por página (padrão `8`, máximo `50`) |
+| `resumo=1` | Não envia as imagens (resposta mais leve) |
 
 Exemplo: `GET /api/produtos?q=torta&pagina=1&limite=8`. A resposta traz
 `{ data, page, limit, total, totalPages }`.
+
+### Filtros dos pedidos (`GET /api/pedidos` e `GET /api/pedidos/exportar`)
+
+| Parâmetro | Descrição |
+|---|---|
+| `q` | Nome do cliente, telefone ou número do pedido |
+| `status` | `novo`, `confirmado`, `em_preparo`, `saiu_para_entrega`, `entregue` ou `cancelado` |
+| `pagamento` | `pix`, `cartao` ou `dinheiro` |
+| `bairro` | Nome do bairro |
+| `periodo` | `pedido` (data da compra, padrão) ou `entrega` (data agendada) |
+| `de` e `ate` | Datas no formato `AAAA-MM-DD` |
+
+A listagem também devolve `resumo`, com o total vendido, o valor médio, os descontos e
+as taxas de **todos** os pedidos filtrados. Pedidos cancelados não entram nos valores.
 
 ## Validações e regras de negócio (backend)
 
@@ -223,10 +258,14 @@ Exemplo: `GET /api/produtos?q=torta&pagina=1&limite=8`. A resposta traz
 | Produto: categoria | Obrigatória e precisa existir |
 | Produto: etiqueta | `Novidade`, `Mais pedido`, `Destaque` ou vazio |
 | Produto: imagem | Opcional; JPG, PNG ou WebP (ou link http/https) |
+| Produto: antecedência | De 1 a 720 horas; obrigatória se for sob encomenda |
 | Categoria: nome | Obrigatório, 2 a 60 caracteres, **único** (409 se repetido) |
 | Usuário: nome | Obrigatório, mínimo de 2 caracteres |
 | Usuário: e-mail | Obrigatório, formato válido, **único** (409 se repetido) |
 | Usuário: senha | Obrigatória, 6 a 72 caracteres |
+| Cupom: nome | Obrigatório, 3 a 20 letras sem acento, números, `-` ou `_`, **único** (409 se repetido) |
+| Cupom: desconto | Porcentagem até 100 ou valor em reais; não se aplica a frete grátis |
+| Loja: horários | 7 dias; o horário de fechar deve ser depois do de abrir (`00:00` = meia-noite) |
 
 Outras regras:
 - **Não é possível excluir uma categoria que possui produtos** (409).
@@ -249,6 +288,10 @@ Outras regras:
 | `/produtos` | Catálogo (busca, categoria, promoções, paginação) | Pública |
 | `/produto/:id` | Detalhes do produto | Pública |
 | `/promocoes` | Promoções | Pública |
+| `/carrinho` | Carrinho | Pública |
+| `/finalizar-compra` | Dados, agendamento, cupom e pagamento | Pública |
+| `/pedido-realizado` | Resumo do pedido e envio pelo WhatsApp | Pública |
+| `/meus-pedidos` e `/meus-pedidos/:id` | Histórico e detalhes dos pedidos do cliente | Logado |
 | `/login` | Login | Pública |
 | `/cadastro` | Criar conta | Pública |
 | `/acesso-negado` | Aviso de acesso negado | Pública |
@@ -257,6 +300,11 @@ Outras regras:
 | `/admin/produtos/novo` e `/admin/produtos/:id/editar` | Formulário de produto | Admin |
 | `/admin/categorias` | Lista de categorias | Admin |
 | `/admin/categorias/nova` e `/admin/categorias/:id/editar` | Formulário de categoria | Admin |
+| `/admin/pedidos` e `/admin/pedidos/:id` | Histórico, filtros, totais, planilha e status | Admin |
+| `/admin/cupons`, `/admin/cupons/novo` e `/admin/cupons/:id/editar` | Cupons de desconto | Admin |
+| `/admin/bairros`, `/admin/bairros/novo` e `/admin/bairros/:id/editar` | Bairros e taxas de entrega | Admin |
+| `/admin/horarios` | Horário de funcionamento | Admin |
+| `/admin/loja` | WhatsApp e chave Pix | Admin |
 | `/admin/configuracoes` | Logomarca, banner e ícone da aba | Admin |
 | `*` | Página 404 | Pública |
 
@@ -274,12 +322,36 @@ Além dos requisitos da entrega, a loja já funciona como e-commerce simples:
 - **Carrinho** (`/carrinho`) e **finalização** (`/finalizar-compra`): nome, telefone, endereço e bairro. A **taxa de entrega** é calculada pelo servidor, de acordo com o bairro cadastrado.
 - **Pagamento manual:** Pix, cartão de crédito ou dinheiro na entrega. Cada opção abre um pop-up com o botão do **WhatsApp** da loja (mensagem pronta com o pedido) e, no Pix, a chave para copiar.
 - **Número do pedido** sequencial (1, 2, 3...), gerado pelo servidor.
-- **Painel admin:** telas de **Pedidos** (com status), **Bairros e taxas** e **Dados da loja** (WhatsApp e chave Pix).
-- Rotas da API extras: `GET/POST/PUT/DELETE /api/bairros`, `POST /api/pedidos` (visitante ou cliente logado), `GET /api/pedidos` e `PATCH /api/pedidos/:id/status` (admin), `GET /api/pedidos/meus` (cliente logado), `GET/PUT /api/loja`.
+- **Meus pedidos:** o cliente logado acompanha o status e vê o histórico das suas compras.
+- **Painel admin:** telas de **Pedidos**, **Cupons**, **Bairros e taxas**, **Horários**, **Dados da loja** (WhatsApp e chave Pix) e **Imagens**.
+
+### Agendamento e produtos sob encomenda
+
+- O cliente pode receber assim que possível ou **agendar** data e horário, de 30 em 30 minutos, com até 120 dias de antecedência.
+- Um produto **sob encomenda** só pode ser comprado com agendamento, respeitando a antecedência mínima definida no cadastro. Com vários no carrinho, vale a maior.
+
+### Horário de funcionamento
+
+- Em **Horários**, o admin define para cada dia da semana se a loja abre e das quantas às quantas horas. Também dá para **fechar temporariamente**, sem mudar os horários.
+- O cliente vê no topo do site se a loja está aberta (e até que horas) ou fechada (e quando abre). A semana completa fica no rodapé.
+- Com a loja **fechada**, só é possível comprar com entrega agendada. Os horários de agendamento seguem o funcionamento de cada dia.
+
+### Cupons
+
+- **Tipos:** porcentagem, valor em reais ou **frete grátis** (zera a taxa de entrega).
+- **Onde vale:** no site todo, em categorias ou em produtos específicos. Em produto em promoção, o desconto é sobre o preço promocional.
+- **Opções:** ativar e desativar, pedido mínimo, validade e limite total de usos.
+- Cada pedido aceita **um** cupom. O servidor confere e calcula o desconto, que nunca passa do valor dos produtos. Cancelar um pedido devolve o uso do cupom.
+
+### Relatório de pedidos
+
+- Filtros por período (compra ou entrega agendada), status, pagamento, bairro e cliente, com atalhos como "Entregas agendadas para hoje" e "Este mês".
+- Totais dos pedidos filtrados e botão para **baixar a planilha (CSV)**, que abre no Excel.
 
 ## Limitações e próximos passos
 
-- A logomarca, o banner e o ícone enviados em **Imagens** ficam no navegador (`localStorage`); sem eles, valem as imagens padrão em `frontend/public/images`.
+- A logomarca, o banner e o ícone enviados em **Imagens** ficam no banco de dados e aparecem para todos; sem eles, valem as imagens padrão em `frontend/public/images`.
+- O limite de usos do cupom é geral: não há limite por cliente.
 - As fotos dos produtos são cortadas em formato quadrado e guardadas no próprio documento do MongoDB (reduzidas no navegador).
 - O pagamento é **manual** (combinado pelo WhatsApp): não há pagamento automático nem deploy nesta versão.
 - Próximos passos: pagamento automático, publicação (deploy) da API e do site, upload de imagens em armazenamento externo e notificação de novos pedidos.

@@ -1,64 +1,60 @@
-// CONFIGURAÇÕES DA LOJA (logomarca, banner e ícone da aba).
+import { request } from './api.js'
+
+// IMAGENS DA LOJA (logomarca, banner e ícone da aba).
 // Valores padrão: imagens que ficam dentro do projeto (public/images).
-// Valores personalizados: enviados pelo painel admin e salvos no
-// localStorage (valem só neste navegador e têm prioridade sobre os padrão).
+// Valores personalizados: enviados pelo painel e guardados no banco de dados,
+// então valem para todos os clientes.
 
-const SETTINGS_KEY = 'tutookie:settings'
-
-export const defaultSettings = {
+export const defaultImages = {
   logo: '/images/logo.png',
   banner: '/images/banner.jpg',
   favicon: '/images/mascote.png',
 }
 
-function readStored() {
+// Cópia local: só evita que a imagem antiga "pisque" ao abrir o site
+const CACHE_KEY = 'tutookie:images'
+// Versão anterior do site: as imagens ficavam só no navegador do admin
+const LEGACY_KEY = 'tutookie:settings'
+
+function readStorage(key) {
   try {
-    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY))
-    return saved && typeof saved === 'object' ? saved : {}
+    const saved = JSON.parse(localStorage.getItem(key))
+    return saved && typeof saved === 'object' ? saved : null
   } catch {
-    return {}
+    return null
   }
 }
 
-// Só o que foi enviado pelo painel (usado para saber o que é personalizado)
-export function readCustomSettings() {
-  return readStored()
-}
+export const readCachedImages = () => readStorage(CACHE_KEY)
 
-// Valores finais: personalizado, se existir; senão, o padrão do projeto.
-// Leitura imediata (síncrona) para não "piscar" na primeira renderização.
-export function readSettings() {
-  const stored = readStored()
-  const result = { ...defaultSettings }
-
-  for (const key of Object.keys(defaultSettings)) {
-    if (stored[key]) result[key] = stored[key]
-  }
-
-  return result
-}
-
-export async function getSettings() {
-  return readSettings()
-}
-
-// Valor preenchido = salva a imagem personalizada.
-// Valor vazio = apaga a personalizada (volta para a imagem padrão).
-export async function saveSettings(changes) {
-  const stored = readStored()
-
-  for (const [key, value] of Object.entries(changes)) {
-    if (value) stored[key] = value
-    else delete stored[key]
-  }
-
+export function cacheImages(images) {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(stored))
+    localStorage.setItem(CACHE_KEY, JSON.stringify(images))
   } catch {
-    throw new Error(
-      'Não foi possível salvar: o espaço de armazenamento do navegador está cheio.',
-    )
+    localStorage.removeItem(CACHE_KEY) // sem espaço: segue sem a cópia
   }
+}
 
-  return readSettings()
+export function getImages() {
+  return request('/loja/imagens')
+}
+
+// Imagem vazia = volta para a padrão
+export function saveImages(changes) {
+  return request('/loja/imagens', { method: 'PUT', body: changes })
+}
+
+// Imagens que ficaram só neste navegador (null = não há nenhuma)
+export function readLegacyImages() {
+  const saved = readStorage(LEGACY_KEY) ?? {}
+  const images = Object.fromEntries(
+    Object.keys(defaultImages)
+      .filter((key) => saved[key])
+      .map((key) => [key, saved[key]]),
+  )
+  return Object.keys(images).length > 0 ? images : null
+}
+
+export function clearLegacyImages() {
+  localStorage.removeItem(LEGACY_KEY)
 }

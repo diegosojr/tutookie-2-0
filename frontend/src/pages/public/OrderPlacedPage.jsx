@@ -1,15 +1,18 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
+import { useAuth } from '../../hooks/useAuth.js'
 import { useAsyncData } from '../../hooks/useAsyncData.js'
 import { getStore, getLastOrder } from '../../services/orderService.js'
 import { formatPrice } from '../../utils/format.js'
 import { paymentLabel } from '../../utils/whatsapp.js'
 import { formatSchedule } from '../../utils/schedule.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
+import OrderTotals from '../../components/OrderTotals.jsx'
 import PaymentDialog from '../../components/PaymentDialog.jsx'
 
 function OrderPlacedPage() {
   const location = useLocation()
+  const { user } = useAuth()
   const [order] = useState(() => getLastOrder())
   const store = useAsyncData(getStore)
   // Logo depois de finalizar, o pop-up de pagamento abre sozinho
@@ -60,18 +63,7 @@ function OrderPlacedPage() {
             </li>
           ))}
         </ul>
-        <p className="summary__row">
-          <span>Subtotal</span>
-          <span>{formatPrice(order.subtotal)}</span>
-        </p>
-        <p className="summary__row">
-          <span>Entrega ({address.bairro})</span>
-          <span>{formatPrice(order.taxaEntrega)}</span>
-        </p>
-        <p className="summary__row summary__row--total">
-          <span>Total</span>
-          <span>{formatPrice(order.total)}</span>
-        </p>
+        <OrderTotals order={order} />
         <p className="summary__note">
           Pagamento: {paymentLabel(order.pagamento)}
           {order.agendamento && (
@@ -112,6 +104,11 @@ function OrderPlacedPage() {
                 ? 'Pagar com Pix e enviar comprovante'
                 : 'Enviar pedido pelo WhatsApp'}
             </button>
+            {user && (
+              <Link to="/meus-pedidos" className="btn btn--secondary">
+                Acompanhar meus pedidos
+              </Link>
+            )}
             <Link to="/produtos" className="btn btn--secondary">
               Voltar à loja
             </Link>

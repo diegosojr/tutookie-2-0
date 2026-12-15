@@ -28,6 +28,9 @@ function LoginPage() {
               Ir para o painel
             </Link>
           )}
+          <Link to="/meus-pedidos" className="btn">
+            Meus pedidos
+          </Link>
           <Link to="/produtos" className="btn btn--secondary">
             Ver produtos
           </Link>

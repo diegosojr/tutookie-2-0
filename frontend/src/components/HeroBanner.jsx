@@ -2,8 +2,17 @@ import { useState } from 'react'
 
 // Banner da página inicial, de uma ponta à outra da tela.
 // Se não houver imagem (ou ela não carregar), mostra um espaço reservado.
-function HeroBanner({ src }) {
+function HeroBanner({ src, loading = false }) {
   const [failedSrc, setFailedSrc] = useState('')
+
+  // Reserva o espaço até saber qual é a imagem
+  if (loading) {
+    return (
+      <div className="home-banner" aria-hidden="true">
+        <div className="home-banner__placeholder" />
+      </div>
+    )
+  }
 
   if (src && failedSrc !== src) {
     return (

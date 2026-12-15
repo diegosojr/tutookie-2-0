@@ -1,22 +1,26 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../../hooks/useAuth.js'
 import { useCart } from '../../hooks/useCart.js'
+import { useStore } from '../../hooks/useStore.js'
 import { useAsyncData } from '../../hooks/useAsyncData.js'
 import {
   listNeighborhoods,
-  listMyOrders,
+  getMyLastOrder,
+  checkCoupon,
   createOrder,
   saveLastOrder,
   saveCustomer,
   getSavedCustomer,
 } from '../../services/orderService.js'
 import { formatPrice } from '../../utils/format.js'
+import { describeCoupon } from '../../utils/coupon.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
 import {
   availableSlots,
   earliestDate,
   latestDate,
+  describeDay,
   formatLead,
 } from '../../utils/schedule.js'
 
@@ -29,6 +33,7 @@ const FIELD_ORDER = [
   'bairroId',
   'dataAgendamento',
   'horaAgendamento',
+  'cupom',
   'pagamento',
   'observacao',
 ]
@@ -48,6 +53,7 @@ const EMPTY_VALUES = {
   bairroId: '',
   pagamento: '',
   observacao: '',
+  cupom: '',
   entregaTipo: 'imediata',
   dataAgendamento: '',
   horaAgendamento: '',
@@ -90,33 +96,46 @@ function buildInitialValues(user, neighborhoods, lastOrder) {
 
 function CheckoutForm({ user, neighborhoods, lastOrder }) {
   const navigate = useNavigate()
-    const { items, subtotal, clear, requiresSchedule, scheduleLeadHours } =
+  const { items, subtotal, clear, requiresSchedule, scheduleLeadHours } =
     useCart()
+  const { store, status, refreshStore } = useStore()
 
   const [values, setValues] = useState(() =>
-       ({
-      ...buildInitialValues(user, neighborhoods, lastOrder),
-      entregaTipo: requiresSchedule ? 'agendada' : 'imediata',
-    }),
+    buildInitialValues(user, neighborhoods, lastOrder),
   )
+  // Cupom aceito pela API: { codigo, tipo, valor, desconto, freteGratis }
+  const [coupon, setCoupon] = useState(null)
+  const [checkingCoupon, setCheckingCoupon] = useState(false)
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   // A taxa vem do bairro escolhido (o servidor confere de novo ao fechar)
   const selected = neighborhoods.find((n) => n.id === values.bairroId)
-  const fee = selected ? selected.taxa : 0
-  const total = Math.round((subtotal + fee) * 100) / 100
-  const slots = availableSlots(values.dataAgendamento, scheduleLeadHours)
+  const fee = selected && !coupon?.freteGratis ? selected.taxa : 0
+  const discount = coupon?.desconto ?? 0
+  const total = Math.round((subtotal - discount + fee) * 100) / 100
+
+  // Produto sob encomenda ou loja fechada: só com agendamento
+  const hours = store.horarios
+  const mustSchedule = requiresSchedule || !status.open
+  const scheduled = mustSchedule || values.entregaTipo === 'agendada'
+  const slots = availableSlots(values.dataAgendamento, scheduleLeadHours, hours)
+  const cartItems = items.map((item) => ({
+    produtoId: item.productId,
+    quantidade: item.quantidade,
+  }))
 
   function handleChange(event) {
     const { name, value } = event.target
-        setValues((current) => {
+    setValues((current) => {
       const next = { ...current, [name]: value }
       // Se mudou a data e o horário escolhido não existe nela, limpa o horário
       if (
         name === 'dataAgendamento' &&
-        !availableSlots(value, scheduleLeadHours).includes(next.horaAgendamento)
+        !availableSlots(value, scheduleLeadHours, hours).includes(
+          next.horaAgendamento,
+        )
       ) {
         next.horaAgendamento = ''
       }
@@ -124,6 +143,28 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
     })
     setErrors((current) => ({ ...current, [name]: undefined, itens: undefined }))
     setSubmitError('')
+  }
+
+  async function applyCoupon() {
+    setErrors((current) => ({ ...current, cupom: undefined }))
+    setCheckingCoupon(true)
+    try {
+      const result = await checkCoupon(values.cupom, cartItems)
+      setCoupon(result)
+      setValues((current) => ({ ...current, cupom: result.codigo }))
+    } catch (error) {
+      setErrors((current) => ({
+        ...current,
+        cupom: error.errors?.cupom ?? error.message,
+      }))
+    } finally {
+      setCheckingCoupon(false)
+    }
+  }
+
+  function removeCoupon() {
+    setCoupon(null)
+    setValues((current) => ({ ...current, cupom: '' }))
   }
 
   async function handleSubmit(event) {
@@ -135,15 +176,10 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
     try {
       // Quem valida tudo (e calcula preços, taxa e total) é a API
       const order = await createOrder({
-         ...values,
-        dataAgendamento:
-          values.entregaTipo === 'agendada' ? values.dataAgendamento : '',
-        horaAgendamento:
-          values.entregaTipo === 'agendada' ? values.horaAgendamento : '',
-        itens: items.map((item) => ({
-          produtoId: item.productId,
-          quantidade: item.quantidade,
-        })),
+        ...values,
+        dataAgendamento: scheduled ? values.dataAgendamento : '',
+        horaAgendamento: scheduled ? values.horaAgendamento : '',
+        itens: cartItems,
       })
 
       saveLastOrder(order)
@@ -160,7 +196,14 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
     } catch (error) {
       const fieldErrors = error.errors ?? {}
       setErrors(fieldErrors)
-      setSubmitError(error.message)
+      setSubmitError(fieldErrors.itens ?? error.message)
+      // O cupom deixou de valer: tira o desconto do resumo
+      if (fieldErrors.cupom) setCoupon(null)
+      // A API pediu agendamento (a loja acabou de fechar, por exemplo)
+      if (fieldErrors.dataAgendamento) {
+        setValues((current) => ({ ...current, entregaTipo: 'agendada' }))
+        refreshStore()
+      }
       const first = FIELD_ORDER.find((name) => fieldErrors[name])
       if (first) document.getElementById(`pedido-${first}`)?.focus()
       setSubmitting(false)
@@ -282,9 +325,9 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
                 type="radio"
                 name="entregaTipo"
                 value="imediata"
-                checked={values.entregaTipo === 'imediata'}
+                checked={!scheduled}
                 onChange={handleChange}
-                disabled={requiresSchedule}
+                disabled={mustSchedule}
               />
               Assim que possível
             </label>
@@ -293,7 +336,7 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
                 type="radio"
                 name="entregaTipo"
                 value="agendada"
-                checked={values.entregaTipo === 'agendada'}
+                checked={scheduled}
                 onChange={handleChange}
               />
               Agendar data e horário
@@ -307,14 +350,22 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
             </p>
           )}
 
-          {values.entregaTipo === 'agendada' && (
+          {!status.open && (
+            <p className="field__hint">
+              {status.title}
+              {status.detail && ` (${status.detail})`}. Escolha a data e o
+              horário em que quer receber.
+            </p>
+          )}
+
+          {scheduled && (
             <>
               <div className="form-row schedule-fields">
                 <div className="field">
                   <label htmlFor="pedido-dataAgendamento">Data</label>
                   <input
                     type="date"
-                    min={earliestDate(scheduleLeadHours)}
+                    min={earliestDate(scheduleLeadHours, hours)}
                     max={latestDate()}
                     {...fieldProps('dataAgendamento')}
                   />
@@ -344,9 +395,54 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
                 </div>
               </div>
               <p className="field__hint">
-                Entregas de 08:00 às 22:00, de 30 em 30 minutos.
+                {values.dataAgendamento
+                  ? describeDay(values.dataAgendamento, hours)
+                  : 'Os horários seguem o funcionamento da loja em cada dia.'}
               </p>
             </>
+          )}
+        </fieldset>
+        <fieldset>
+          <legend>Tem um cupom de desconto?</legend>
+          {coupon ? (
+            <p className="coupon-applied" role="status">
+              <span>
+                Cupom <strong>{coupon.codigo}</strong> aplicado:{' '}
+                {describeCoupon(coupon)}
+              </span>
+              <button type="button" className="link-button" onClick={removeCoupon}>
+                Remover
+              </button>
+            </p>
+          ) : (
+            <div className="field">
+              <label htmlFor="pedido-cupom">Cupom (opcional)</label>
+              <div className="coupon-form">
+                <input
+                  type="text"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  maxLength={20}
+                  placeholder="Digite seu cupom"
+                  {...fieldProps('cupom')}
+                  onKeyDown={(event) => {
+                    // Enter aqui aplica o cupom em vez de finalizar o pedido
+                    if (event.key !== 'Enter') return
+                    event.preventDefault()
+                    if (values.cupom.trim() && !checkingCoupon) applyCoupon()
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  onClick={applyCoupon}
+                  disabled={checkingCoupon || !values.cupom.trim()}
+                >
+                  {checkingCoupon ? 'Conferindo...' : 'Aplicar'}
+                </button>
+              </div>
+              {renderError('cupom')}
+            </div>
           )}
         </fieldset>
         <fieldset>
@@ -398,9 +494,21 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
           <span>Subtotal</span>
           <span>{formatPrice(subtotal)}</span>
         </p>
+        {discount > 0 && (
+          <p className="summary__row summary__row--discount">
+            <span>Desconto ({coupon.codigo})</span>
+            <span>− {formatPrice(discount)}</span>
+          </p>
+        )}
         <p className="summary__row">
           <span>Entrega</span>
-          <span>{selected ? formatPrice(fee) : 'Selecione o bairro'}</span>
+          <span>
+            {coupon?.freteGratis
+              ? 'Grátis'
+              : selected
+                ? formatPrice(fee)
+                : 'Selecione o bairro'}
+          </span>
         </p>
         <p className="summary__row summary__row--total">
           <span>Total</span>
@@ -421,15 +529,21 @@ function CheckoutForm({ user, neighborhoods, lastOrder }) {
 function CheckoutPage() {
   const { user } = useAuth()
   const { items } = useCart()
+  const { store, refreshStore } = useStore()
+
+  // Confere o horário de funcionamento mais recente ao abrir a página
+  useEffect(() => {
+    refreshStore()
+  }, [refreshStore])
 
   const neighborhoods = useAsyncData(listNeighborhoods)
 
   // Cliente logado: busca o último pedido para preencher os dados
-  const loadMyOrders = useCallback(
-    () => (user ? listMyOrders() : Promise.resolve([])),
+  const loadLastOrder = useCallback(
+    () => (user ? getMyLastOrder() : Promise.resolve(null)),
     [user],
   )
-  const myOrders = useAsyncData(loadMyOrders)
+  const lastOrder = useAsyncData(loadLastOrder)
 
   const header = (
     <header className="page-header">
@@ -454,7 +568,7 @@ function CheckoutPage() {
     )
   }
 
-  if (neighborhoods.status === 'loading' || myOrders.status === 'loading') {
+  if (neighborhoods.status === 'loading' || lastOrder.status === 'loading') {
     return (
       <>
         {header}
@@ -477,6 +591,20 @@ function CheckoutPage() {
     )
   }
 
+  // O horário de funcionamento ainda não chegou (ou a API falhou)
+  if (!store) {
+    return (
+      <>
+        {header}
+        <StatusMessage
+          type="loading"
+          title="Carregando..."
+          onRetry={refreshStore}
+        />
+      </>
+    )
+  }
+
   const active = neighborhoods.data.filter((n) => n.ativo)
 
   if (active.length === 0) {
@@ -492,13 +620,10 @@ function CheckoutPage() {
     )
   }
 
-  
-  const lastOrder = myOrders.status === 'success' ? (myOrders.data[0] ?? null) : null
-
   return (
     <>
       {header}
-      <CheckoutForm user={user} neighborhoods={active} lastOrder={lastOrder} />
+      <CheckoutForm user={user} neighborhoods={active} lastOrder={lastOrder.data} />
     </>
   )
 }

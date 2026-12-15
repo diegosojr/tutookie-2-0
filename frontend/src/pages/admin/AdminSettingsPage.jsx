@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { processImageFile, MAX_FILE_SIZE_MB } from '../../utils/image.js'
 import {
-  readSettings,
-  readCustomSettings,
-  saveSettings,
+  saveImages,
+  readLegacyImages,
+  clearLegacyImages,
 } from '../../services/settingsService.js'
-import { applyFavicon } from '../../hooks/useFavicon.js'
+import { useStore } from '../../hooks/useStore.js'
 
 // Cartão para enviar, ver e restaurar uma imagem das configurações.
 function ImageSetting({
@@ -75,7 +75,7 @@ function ImageSetting({
 
       <p className="field__hint">
         {isCustom
-          ? 'Imagem enviada pelo painel (salva somente neste navegador).'
+          ? 'Imagem enviada pelo painel (aparece para todos os clientes).'
           : 'Imagem padrão do projeto (pasta public/images).'}
       </p>
 
@@ -124,31 +124,87 @@ function ImageSetting({
 }
 
 function AdminSettingsPage() {
-  const [settings, setSettings] = useState(() => readSettings())
-  const [custom, setCustom] = useState(() => readCustomSettings())
+  const { images, customImages, updateImages } = useStore()
+  // Imagens enviadas na versão antiga, que ficaram só neste navegador
+  const [legacy, setLegacy] = useState(() => readLegacyImages())
+  const [legacyBusy, setLegacyBusy] = useState(false)
+  const [legacyError, setLegacyError] = useState('')
 
   async function update(key, value) {
-    const saved = await saveSettings({ [key]: value })
-    setSettings(saved)
-    setCustom(readCustomSettings())
-    if (key === 'favicon') applyFavicon(saved.favicon)
+    updateImages(await saveImages({ [key]: value }))
+  }
+
+  async function publishLegacy() {
+    setLegacyBusy(true)
+    setLegacyError('')
+    try {
+      updateImages(await saveImages(legacy))
+      discardLegacy()
+    } catch (error) {
+      setLegacyError(error.message)
+    } finally {
+      setLegacyBusy(false)
+    }
+  }
+
+  function discardLegacy() {
+    clearLegacyImages()
+    setLegacy(null)
   }
 
   return (
     <section className="settings-page">
-      <h1>Configurações da loja</h1>
+      <h1>Imagens da loja</h1>
       <p>
         Envie a logomarca, o banner e o ícone da aba. As imagens enviadas são
-        reduzidas automaticamente e ficam salvas neste navegador. Sem envio, o
+        reduzidas automaticamente e aparecem para todos os clientes. Sem envio, o
         site usa as imagens padrão da pasta <code>public/images</code>.
       </p>
+
+      {legacy && (
+        <section className="image-setting" aria-labelledby="legacy-title">
+          <h2 id="legacy-title">Imagens salvas só neste navegador</h2>
+          <p className="field__hint">
+            Você enviou imagens em uma versão anterior do site, e os clientes
+            nunca viram. Quer publicar para todos?
+          </p>
+          <div className="legacy-images">
+            {Object.entries(legacy).map(([key, src]) => (
+              <img key={key} src={src} alt={`Imagem antiga: ${key}`} />
+            ))}
+          </div>
+          {legacyError && (
+            <p className="form-alert" role="alert">
+              {legacyError}
+            </p>
+          )}
+          <div className="admin-table__actions">
+            <button
+              type="button"
+              className="btn btn--small"
+              onClick={publishLegacy}
+              disabled={legacyBusy}
+            >
+              {legacyBusy ? 'Publicando...' : 'Publicar para todos'}
+            </button>
+            <button
+              type="button"
+              className="btn btn--secondary btn--small"
+              onClick={discardLegacy}
+              disabled={legacyBusy}
+            >
+              Descartar
+            </button>
+          </div>
+        </section>
+      )}
 
       <ImageSetting
         id="logo"
         title="Logomarca"
-        description="Aparece no cabeçalho e no rodapé no lugar do texto. Prefira PNG com fundo transparente."
-        value={settings.logo}
-        isCustom={Boolean(custom.logo)}
+        description="Aparece no rodapé no lugar do texto. Prefira PNG com fundo transparente."
+        value={images.logo}
+        isCustom={Boolean(customImages.logo)}
         processOptions={{ maxSize: 600, format: 'png' }}
         previewClass="image-setting__preview--logo"
         onChange={(value) => update('logo', value)}
@@ -158,8 +214,8 @@ function AdminSettingsPage() {
         id="banner"
         title="Banner da página inicial"
         description="Tamanho recomendado: 1600 × 640 px (proporção 5:2)."
-        value={settings.banner}
-        isCustom={Boolean(custom.banner)}
+        value={images.banner}
+        isCustom={Boolean(customImages.banner)}
         processOptions={{ maxSize: 1600, format: 'jpeg', quality: 0.8 }}
         previewClass="image-setting__preview--banner"
         onChange={(value) => update('banner', value)}
@@ -169,8 +225,8 @@ function AdminSettingsPage() {
         id="favicon"
         title="Ícone da aba do navegador"
         description="Use uma imagem quadrada, como o mascote. O centro da imagem é recortado em formato quadrado."
-        value={settings.favicon}
-        isCustom={Boolean(custom.favicon)}
+        value={images.favicon}
+        isCustom={Boolean(customImages.favicon)}
         processOptions={{ maxSize: 128, format: 'png', square: true }}
         previewClass="image-setting__preview--icon"
         onChange={(value) => update('favicon', value)}

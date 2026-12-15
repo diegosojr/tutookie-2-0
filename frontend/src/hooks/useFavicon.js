@@ -1,9 +1,8 @@
 import { useEffect } from 'react'
-import { useLocation } from 'react-router'
-import { readSettings } from '../services/settingsService.js'
+import { useStore } from './useStore.js'
 
 // Troca o ícone da aba do navegador.
-export function applyFavicon(favicon) {
+function applyFavicon(favicon) {
   let link = document.querySelector('link[rel~="icon"]')
 
   if (!link) {
@@ -16,11 +15,11 @@ export function applyFavicon(favicon) {
   link.href = favicon || 'data:,'
 }
 
-// Aplica o ícone salvo nas configurações a cada mudança de rota.
+// Aplica o ícone da loja (o padrão ou o enviado pelo painel).
 export function useFavicon() {
-  const { pathname } = useLocation()
+  const { images } = useStore()
 
   useEffect(() => {
-    applyFavicon(readSettings().favicon)
-  }, [pathname])
+    applyFavicon(images.favicon)
+  }, [images.favicon])
 }

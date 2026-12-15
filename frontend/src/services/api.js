@@ -24,7 +24,8 @@ async function readJson(response) {
 }
 
 // Faz uma chamada à API e devolve o JSON (ou lança um ApiError).
-export async function request(path, { method = 'GET', body } = {}) {
+// Com as: 'blob', devolve um arquivo (usado para baixar a planilha).
+export async function request(path, { method = 'GET', body, as = 'json' } = {}) {
   // Demonstração: o interruptor "Simular erro" derruba as consultas (GET)
   if (method === 'GET' && getDemoFlags().error) {
     throw new ApiError('Não foi possível carregar os dados. Tente novamente.', 0)
@@ -51,6 +52,7 @@ export async function request(path, { method = 'GET', body } = {}) {
   }
 
   if (response.status === 204) return null
+  if (as === 'blob' && response.ok) return response.blob()
 
   const data = await readJson(response)
 

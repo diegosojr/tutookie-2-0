@@ -50,6 +50,31 @@ export function toStore(store) {
     whatsapp: s.whatsapp,
     pixChave: s.pixChave ?? '',
     pixNome: s.pixNome ?? '',
+    horarios: s.horarios.map(({ aberto, abre, fecha }) => ({ aberto, abre, fecha })),
+    fechadaTemporariamente: s.fechadaTemporariamente ?? false,
+  }
+}
+
+export function toStoreImages(images) {
+  const i = plain(images)
+  return { logo: i.logo ?? '', banner: i.banner ?? '', favicon: i.favicon ?? '' }
+}
+
+export function toCoupon(coupon) {
+  const c = plain(coupon)
+  return {
+    id: String(c._id),
+    codigo: c.codigo,
+    tipo: c.tipo,
+    valor: c.valor,
+    escopo: c.escopo,
+    categorias: (c.categorias ?? []).map(String),
+    produtos: (c.produtos ?? []).map(String),
+    pedidoMinimo: c.pedidoMinimo ?? 0,
+    validoAte: c.validoAte ?? '',
+    limiteUsos: c.limiteUsos ?? null,
+    usos: c.usos ?? 0,
+    ativo: c.ativo,
   }
 }
 
@@ -76,6 +101,8 @@ export function toOrder(order) {
       subtotal: item.subtotal,
     })),
     subtotal: o.subtotal,
+    cupom: o.cupom ? { codigo: o.cupom.codigo, tipo: o.cupom.tipo } : null,
+    desconto: o.desconto ?? 0,
     taxaEntrega: o.taxaEntrega,
     total: o.total,
     pagamento: o.pagamento,

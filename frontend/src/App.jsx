@@ -11,6 +11,8 @@ import PromotionsPage from './pages/public/PromotionsPage.jsx'
 import CartPage from './pages/public/CartPage.jsx'
 import CheckoutPage from './pages/public/CheckoutPage.jsx'
 import OrderPlacedPage from './pages/public/OrderPlacedPage.jsx'
+import MyOrdersPage from './pages/public/MyOrdersPage.jsx'
+import MyOrderDetailPage from './pages/public/MyOrderDetailPage.jsx'
 import LoginPage from './pages/public/LoginPage.jsx'
 import RegisterPage from './pages/public/RegisterPage.jsx'
 import AccessDeniedPage from './pages/public/AccessDeniedPage.jsx'
@@ -24,6 +26,9 @@ import AdminOrdersPage from './pages/admin/AdminOrdersPage.jsx'
 import AdminOrderDetailPage from './pages/admin/AdminOrderDetailPage.jsx'
 import AdminNeighborhoodsPage from './pages/admin/AdminNeighborhoodsPage.jsx'
 import AdminNeighborhoodFormPage from './pages/admin/AdminNeighborhoodFormPage.jsx'
+import AdminCouponsPage from './pages/admin/AdminCouponsPage.jsx'
+import AdminCouponFormPage from './pages/admin/AdminCouponFormPage.jsx'
+import AdminHoursPage from './pages/admin/AdminHoursPage.jsx'
 import AdminStorePage from './pages/admin/AdminStorePage.jsx'
 import AdminSettingsPage from './pages/admin/AdminSettingsPage.jsx'
 
@@ -44,6 +49,11 @@ function App() {
         <Route path="/pedido-realizado" element={<OrderPlacedPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/cadastro" element={<RegisterPage />} />
+        {/* Precisa estar logado (qualquer perfil) */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/meus-pedidos" element={<MyOrdersPage />} />
+          <Route path="/meus-pedidos/:id" element={<MyOrderDetailPage />} />
+        </Route>
         <Route path="/acesso-negado" element={<AccessDeniedPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
@@ -78,6 +88,13 @@ function App() {
             path="/admin/bairros/:id/editar"
             element={<AdminNeighborhoodFormPage />}
           />
+          <Route path="/admin/cupons" element={<AdminCouponsPage />} />
+          <Route path="/admin/cupons/novo" element={<AdminCouponFormPage />} />
+          <Route
+            path="/admin/cupons/:id/editar"
+            element={<AdminCouponFormPage />}
+          />
+          <Route path="/admin/horarios" element={<AdminHoursPage />} />
           <Route path="/admin/loja" element={<AdminStorePage />} />
           <Route path="/admin/configuracoes" element={<AdminSettingsPage />} />
         </Route>

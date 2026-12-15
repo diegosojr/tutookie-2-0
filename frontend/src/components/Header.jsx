@@ -39,6 +39,11 @@ function Header() {
                 )}
               </NavLink>
             </li>
+            {user && (
+              <li>
+                <NavLink to="/meus-pedidos">Meus pedidos</NavLink>
+              </li>
+            )}
             {user?.perfil === 'admin' && (
               <li>
                 <NavLink to="/admin">Painel</NavLink>

@@ -23,6 +23,16 @@ const itemSchema = new mongoose.Schema(
   { _id: false },
 )
 
+// Cupom usado (guarda o código e o tipo, mesmo que o cupom seja excluído)
+const usedCouponSchema = new mongoose.Schema(
+  {
+    cupom: { type: mongoose.Schema.Types.ObjectId, ref: 'Coupon' },
+    codigo: String,
+    tipo: String,
+  },
+  { _id: false },
+)
+
 const orderSchema = new mongoose.Schema(
   {
     // Número do pedido: 1, 2, 3... (gerado pelo servidor)
@@ -41,6 +51,10 @@ const orderSchema = new mongoose.Schema(
     },
     itens: { type: [itemSchema], required: true },
     subtotal: { type: Number, required: true },
+    cupom: { type: usedCouponSchema, default: null },
+    // Desconto do cupom nos produtos, em reais
+    desconto: { type: Number, default: 0 },
+    // Taxa cobrada (zero quando o cupom é de frete grátis)
     taxaEntrega: { type: Number, required: true },
     total: { type: Number, required: true },
     pagamento: { type: String, enum: PAYMENTS, required: true },
@@ -51,5 +65,10 @@ const orderSchema = new mongoose.Schema(
   },
   { timestamps: true },
 )
+
+// Deixam rápidos o histórico do cliente e os filtros do painel
+orderSchema.index({ usuario: 1, numero: -1 })
+orderSchema.index({ createdAt: -1 })
+orderSchema.index({ agendamento: 1 })
 
 export default mongoose.model('Order', orderSchema)

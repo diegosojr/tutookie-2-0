@@ -8,6 +8,7 @@ import categoryRoutes from './routes/categoryRoutes.js'
 import productRoutes from './routes/productRoutes.js'
 import neighborhoodRoutes from './routes/neighborhoodRoutes.js'
 import orderRoutes from './routes/orderRoutes.js'
+import couponRoutes from './routes/couponRoutes.js'
 import storeRoutes from './routes/storeRoutes.js'
 import errorHandler from './middlewares/errorHandler.js'
 
@@ -38,6 +39,7 @@ app.use('/api/categorias', categoryRoutes)
 app.use('/api/produtos', productRoutes)
 app.use('/api/bairros', neighborhoodRoutes)
 app.use('/api/pedidos', orderRoutes)
+app.use('/api/cupons', couponRoutes)
 app.use('/api/loja', storeRoutes)
 
 // Qualquer rota que não existe cai aqui (erro 404)

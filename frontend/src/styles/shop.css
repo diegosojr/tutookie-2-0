@@ -300,3 +300,125 @@
 .schedule-fields {
   margin-top: var(--space-4);
 }
+
+/* ---------- Loja aberta ou fechada (faixa no topo) ---------- */
+.store-status {
+  min-height: 2rem;
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  background: #e8f5ec;
+  color: #14502a;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  text-align: center;
+}
+
+.store-status--closed {
+  background: #fbeeea;
+  color: #7a2e1d;
+}
+
+.store-status__dot {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: var(--space-2);
+  background: currentColor;
+  border-radius: 50%;
+}
+
+/* ---------- Cupom ---------- */
+.coupon-form {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.coupon-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.coupon-form input:not(:placeholder-shown),
+.coupon-code-input {
+  text-transform: uppercase;
+}
+
+.coupon-applied {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: #e8f5ec;
+  border: 1px solid #1d6b3a;
+  border-radius: var(--radius-md);
+  color: #14502a;
+}
+
+.summary__row--discount {
+  color: #14502a;
+  font-weight: 700;
+}
+
+/* ---------- Meus pedidos ---------- */
+.order-list {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6);
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.order-card p {
+  margin: 0;
+}
+
+.order-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.order-card h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.order-card h2 a {
+  color: var(--color-chocolate);
+}
+
+.order-card__total {
+  color: var(--color-chocolate);
+  font-weight: 700;
+}
+
+/* ---------- Horários no rodapé ---------- */
+.hours-list {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.hours-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: 18rem;
+}
+
+.hours-list dd {
+  white-space: nowrap;
+  margin: 0;
+}

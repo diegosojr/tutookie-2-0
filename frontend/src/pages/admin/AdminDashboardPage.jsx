@@ -70,6 +70,12 @@ function AdminDashboardPage() {
         <Link to="/admin/categorias" className="btn btn--secondary">
           Gerenciar categorias
         </Link>
+        <Link to="/admin/cupons" className="btn btn--secondary">
+          Cupons
+        </Link>
+        <Link to="/admin/horarios" className="btn btn--secondary">
+          Horário de funcionamento
+        </Link>
         <Link to="/admin/bairros" className="btn btn--secondary">
           Bairros e taxas
         </Link>

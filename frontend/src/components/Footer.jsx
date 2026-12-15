@@ -1,20 +1,22 @@
 import { useState } from 'react'
-import { readSettings } from '../services/settingsService.js'
+import { useStore } from '../hooks/useStore.js'
+import { WEEKDAYS, WEEK_ORDER } from '../utils/schedule.js'
 
 function Footer() {
-  const [logo] = useState(() => readSettings().logo)
-  const [failed, setFailed] = useState(false)
+  const { images, store } = useStore()
+  const { logo } = images
+  const [failedLogo, setFailedLogo] = useState('')
 
   return (
     <footer className="site-footer">
       <div className="container site-footer__grid">
         <div>
-          {logo && !failed ? (
+          {logo && failedLogo !== logo ? (
             <div className="site-footer__logo">
               <img
                 src={logo}
                 alt="Tutookie Cookies"
-                onError={() => setFailed(true)}
+                onError={() => setFailedLogo(logo)}
               />
             </div>
           ) : (
@@ -29,6 +31,27 @@ function Footer() {
           <p>Presidente Médici, Campina Grande — PB</p>
           <p>CEP 58417-603</p>
         </address>
+
+        {store && (
+          <div>
+            <p className="site-footer__title">Horário de funcionamento</p>
+            <dl className="hours-list">
+              {WEEK_ORDER.map((weekday) => {
+                const day = store.horarios[weekday]
+                return (
+                  <div key={weekday}>
+                    <dt>{WEEKDAYS[weekday].replace('-feira', '')}</dt>
+                    <dd>
+                      {day.aberto
+                        ? `${day.abre} – ${day.fecha}`
+                        : 'Fechada'}
+                    </dd>
+                  </div>
+                )
+              })}
+            </dl>
+          </div>
+        )}
 
         <div>
           <p className="site-footer__title">Fale com a gente</p>

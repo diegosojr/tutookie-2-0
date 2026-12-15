@@ -1,4 +1,10 @@
 import mongoose from 'mongoose'
+import { defaultHours } from '../utils/schedule.js'
+
+const daySchema = new mongoose.Schema(
+  { aberto: Boolean, abre: String, fecha: String },
+  { _id: false },
+)
 
 // Configurações da loja: existe um único registro, com id "loja".
 const storeSchema = new mongoose.Schema(
@@ -8,6 +14,10 @@ const storeSchema = new mongoose.Schema(
     whatsapp: { type: String, default: '5583999597702' },
     pixChave: { type: String, default: '' },
     pixNome: { type: String, default: 'Tutookie Cookies' },
+    // Horário de funcionamento: 7 dias, começando no domingo
+    horarios: { type: [daySchema], default: defaultHours },
+    // Fecha a loja na hora, sem mexer nos horários da semana
+    fechadaTemporariamente: { type: Boolean, default: false },
   },
   { timestamps: true },
 )

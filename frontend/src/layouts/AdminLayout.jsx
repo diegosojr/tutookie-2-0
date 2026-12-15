@@ -37,7 +37,13 @@ function AdminLayout() {
                 <NavLink to="/admin/categorias">Categorias</NavLink>
               </li>
               <li>
+                <NavLink to="/admin/cupons">Cupons</NavLink>
+              </li>
+              <li>
                 <NavLink to="/admin/bairros">Bairros</NavLink>
+              </li>
+              <li>
+                <NavLink to="/admin/horarios">Horários</NavLink>
               </li>
               <li>
                 <NavLink to="/admin/loja">Dados da loja</NavLink>

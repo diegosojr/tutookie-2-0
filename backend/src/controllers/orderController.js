@@ -1,23 +1,20 @@
 import mongoose from 'mongoose'
 import Order, { PAYMENTS, STATUSES } from '../models/Order.js'
-import Product from '../models/Product.js'
+import Coupon from '../models/Coupon.js'
 import Neighborhood from '../models/Neighborhood.js'
+import Store from '../models/Store.js'
 import { nextSequence } from '../models/Counter.js'
 import { httpError } from '../utils/httpError.js'
 import { assertValidId } from '../utils/validateId.js'
 import { toOrder } from '../utils/serializers.js'
-import { parseSchedule, MAX_DAYS_AHEAD } from '../utils/schedule.js'
+import { isStoreOpen, parseSchedule, MAX_DAYS_AHEAD } from '../utils/schedule.js'
+import { money } from '../utils/number.js'
+import { buildLines } from '../utils/orderLines.js'
+import { evaluateCoupon, normalizeCode } from '../utils/coupon.js'
+import { buildOrderFilter } from '../utils/orderFilter.js'
+import { buildOrdersCsv } from '../utils/ordersCsv.js'
 
-const money = (value) => Math.round(Number(value) * 100) / 100
-const isId = (value) =>
-  typeof value === 'string' && mongoose.isObjectIdOrHexString(value)
 const text = (value) => String(value ?? '').trim()
-
-// Promoção válida: preço promocional maior que zero e menor que o preço.
-function hasPromotion(product) {
-  const promo = Number(product.precoPromocional)
-  return promo > 0 && promo < Number(product.preco)
-}
 
 // POST /api/pedidos
 // Pode ser feito por visitante ou por cliente logado. Os PREÇOS e a TAXA
@@ -62,7 +59,7 @@ export async function createOrder(req, res) {
   let neighborhood = null
   if (!body.bairroId) {
     errors.bairroId = 'Selecione o bairro.'
-  } else if (!isId(body.bairroId)) {
+  } else if (!mongoose.isObjectIdOrHexString(body.bairroId)) {
     errors.bairroId = 'Selecione um bairro válido.'
   } else {
     neighborhood = await Neighborhood.findById(body.bairroId)
@@ -72,151 +69,193 @@ export async function createOrder(req, res) {
     }
   }
 
-  // Itens: junta repetidos e confere quantidades
-  const wanted = new Map()
-  if (!Array.isArray(body.itens) || body.itens.length === 0) {
-    errors.itens = 'Seu carrinho está vazio.'
-  } else if (body.itens.length > 30) {
-    errors.itens = 'O pedido pode ter no máximo 30 produtos diferentes.'
-  } else {
-    for (const item of body.itens) {
-      const quantity = Number(item?.quantidade)
-      if (
-        !isId(item?.produtoId) ||
-        !Number.isInteger(quantity) ||
-        quantity < 1 ||
-        quantity > 50
-      ) {
-        errors.itens = 'Há um item inválido no carrinho (quantidade de 1 a 50).'
-        break
-      }
-      wanted.set(
-        item.produtoId,
-        Math.min((wanted.get(item.produtoId) ?? 0) + quantity, 50),
-      )
-    }
-  }
+  // Itens: os produtos e os preços vêm do banco
+  const cart = await buildLines(body.itens)
+  if (cart.error) errors.itens = cart.error
+  const leadHours = cart.leadHours ?? 0
 
-  // Produtos: precisam existir e estar disponíveis. O preço vem do banco.
-  const lines = []
-  let mustSchedule = false // algum produto é sob encomenda?
-  let leadHours = 0 // maior antecedência exigida no carrinho
-  if (!errors.itens) {
-    const products = await Product.find({ _id: { $in: [...wanted.keys()] } })
-    const byId = new Map(products.map((product) => [String(product._id), product]))
-
-    for (const [productId, quantity] of wanted) {
-      const product = byId.get(productId)
-      if (!product) {
-        errors.itens = 'Um dos produtos do carrinho não existe mais. Atualize o carrinho.'
-        break
-      }
-      if (!product.disponivel) {
-        errors.itens = `O produto "${product.nome}" não está disponível no momento.`
-        break
-      }
-      const unit = money(
-        hasPromotion(product) ? product.precoPromocional : product.preco,
-      )
-            if (product.porEncomenda) {
-        mustSchedule = true
-        leadHours = Math.max(leadHours, Number(product.antecedenciaHoras) || 0)
-      }
-      lines.push({
-        produto: product._id,
-        nome: product.nome,
-        precoUnitario: unit,
-        quantidade: quantity,
-        subtotal: money(unit * quantity),
-      })
-    }
-  }
-
-    // Agendamento: obrigatório se houver produto sob encomenda
+  // Agendamento: obrigatório com produto sob encomenda ou com a loja fechada
+  const store = (await Store.findById('loja')) ?? new Store()
+  const storeOpen = isStoreOpen(store)
   const dataAgendamento = text(body.dataAgendamento)
   const horaAgendamento = text(body.horaAgendamento)
   let agendamento = null
 
-  if (dataAgendamento || horaAgendamento || mustSchedule) {
-    const when = parseSchedule(dataAgendamento, horaAgendamento)
+  if (dataAgendamento || horaAgendamento || cart.mustSchedule || !storeOpen) {
     const now = Date.now()
 
     if (!dataAgendamento) {
-      errors.dataAgendamento = 'Escolha a data da entrega.'
+      errors.dataAgendamento = cart.mustSchedule
+        ? 'Seu carrinho tem produto sob encomenda. Escolha a data da entrega.'
+        : storeOpen
+          ? 'Escolha a data da entrega.'
+          : 'A loja está fechada agora. Escolha a data da entrega.'
     } else if (!horaAgendamento) {
       errors.horaAgendamento = 'Escolha o horário da entrega.'
-    } else if (!when) {
-      errors.dataAgendamento =
-        'Data ou horário inválido. Entregas de 08:00 às 22:00, de 30 em 30 minutos.'
-    } else if (when.getTime() < now + leadHours * 3600000) {
-      errors.dataAgendamento =
-        leadHours > 0
-          ? `Os produtos sob encomenda exigem agendamento com pelo menos ${leadHours} hora(s) de antecedência.`
-          : 'Escolha uma data e um horário que ainda não passaram.'
-    } else if (when.getTime() > now + MAX_DAYS_AHEAD * 86400000) {
-      errors.dataAgendamento = `O agendamento pode ser feito com até ${MAX_DAYS_AHEAD} dias de antecedência.`
     } else {
-      agendamento = when
+      const when = parseSchedule(dataAgendamento, horaAgendamento, store.horarios)
+      if (when.error) {
+        errors[when.field] = when.error
+      } else if (when.date.getTime() < now + leadHours * 3600000) {
+        errors.dataAgendamento =
+          leadHours > 0
+            ? `Os produtos sob encomenda exigem agendamento com pelo menos ${leadHours} hora(s) de antecedência.`
+            : 'Escolha uma data e um horário que ainda não passaram.'
+      } else if (when.date.getTime() > now + MAX_DAYS_AHEAD * 86400000) {
+        errors.dataAgendamento = `O agendamento pode ser feito com até ${MAX_DAYS_AHEAD} dias de antecedência.`
+      } else {
+        agendamento = when.date
+      }
     }
+  }
+
+  // Cupom (opcional)
+  const couponCode = normalizeCode(body.cupom)
+  let coupon = null
+  let discount = { desconto: 0, freteGratis: false }
+  if (couponCode && !cart.error) {
+    coupon = await Coupon.findOne({ codigo: couponCode })
+    discount = evaluateCoupon(coupon, cart)
+    if (discount.error) errors.cupom = discount.error
   }
 
   if (Object.keys(errors).length > 0) {
     throw httpError(400, 'Dados inválidos. Corrija os campos indicados.', errors)
   }
 
-  const subtotal = money(lines.reduce((sum, line) => sum + line.subtotal, 0))
-  const taxaEntrega = money(neighborhood.taxa)
+  // Conta o uso do cupom. A condição impede passar do limite mesmo com
+  // duas compras ao mesmo tempo.
+  if (coupon) {
+    const reserved = await Coupon.findOneAndUpdate(
+      {
+        _id: coupon._id,
+        ativo: true,
+        $or: [{ limiteUsos: null }, { $expr: { $lt: ['$usos', '$limiteUsos'] } }],
+      },
+      { $inc: { usos: 1 } },
+    )
+    if (!reserved) {
+      throw httpError(400, 'Dados inválidos. Corrija os campos indicados.', {
+        cupom: 'Este cupom não está mais disponível.',
+      })
+    }
+  }
 
-  const order = await Order.create({
-    numero: await nextSequence('pedido'),
-    usuario: req.user?._id ?? null,
-    cliente: { nome, telefone },
-    endereco: { rua, numero, bairro: neighborhood.nome, complemento },
-    itens: lines,
-    subtotal,
-    taxaEntrega,
-    total: money(subtotal + taxaEntrega),
-    pagamento: body.pagamento,
-    agendamento,
-    observacao,
-  })
+  const taxaEntrega = discount.freteGratis ? 0 : money(neighborhood.taxa)
+
+  let order
+  try {
+    order = await Order.create({
+      numero: await nextSequence('pedido'),
+      usuario: req.user?._id ?? null,
+      cliente: { nome, telefone },
+      endereco: { rua, numero, bairro: neighborhood.nome, complemento },
+      itens: cart.lines,
+      subtotal: cart.subtotal,
+      cupom: coupon
+        ? { cupom: coupon._id, codigo: coupon.codigo, tipo: coupon.tipo }
+        : null,
+      desconto: discount.desconto,
+      taxaEntrega,
+      total: money(cart.subtotal - discount.desconto + taxaEntrega),
+      pagamento: body.pagamento,
+      agendamento,
+      observacao,
+    })
+  } catch (error) {
+    // O pedido não foi salvo: devolve o uso do cupom
+    if (coupon) await changeCouponUses(coupon._id, -1)
+    throw error
+  }
 
   res.status(201).json(toOrder(order))
 }
 
-// GET /api/pedidos?status=&pagina=&limite= (somente admin)
-export async function listOrders(req, res) {
-  const filter = {}
+function changeCouponUses(id, amount) {
+  return Coupon.updateOne(
+    amount < 0 ? { _id: id, usos: { $gt: 0 } } : { _id: id },
+    { $inc: { usos: amount } },
+  )
+}
 
-  if (req.query.status) {
-    if (!STATUSES.includes(req.query.status)) {
-      throw httpError(400, 'Status inválido.')
-    }
-    filter.status = req.query.status
-  }
-
-  const limit = Math.min(Math.max(parseInt(req.query.limite, 10) || 10, 1), 50)
+// Lê ?pagina= e ?limite= e devolve uma página de pedidos
+async function paginate(query, filter, sort) {
+  const limit = Math.min(Math.max(parseInt(query.limite, 10) || 10, 1), 50)
   const total = await Order.countDocuments(filter)
   const totalPages = Math.max(1, Math.ceil(total / limit))
-  const page = Math.min(
-    Math.max(parseInt(req.query.pagina, 10) || 1, 1),
-    totalPages,
-  )
+  const page = Math.min(Math.max(parseInt(query.pagina, 10) || 1, 1), totalPages)
 
   const orders = await Order.find(filter)
-    .sort({ numero: -1 })
+    .sort(sort)
     .skip((page - 1) * limit)
     .limit(limit)
 
-  res.json({ data: orders.map(toOrder), page, limit, total, totalPages })
+  return { data: orders.map(toOrder), page, limit, total, totalPages }
 }
 
-// GET /api/pedidos/meus (cliente logado vê os próprios pedidos)
+// Totais de todos os pedidos filtrados (cancelados não entram nos valores)
+async function summarize(filter) {
+  const sumValid = (value) => ({
+    $sum: {
+      $cond: [{ $eq: ['$status', 'cancelado'] }, 0, { $ifNull: [value, 0] }],
+    },
+  })
+  const [result] = await Order.aggregate([
+    { $match: filter },
+    {
+      $group: {
+        _id: null,
+        todos: { $sum: 1 },
+        pedidos: sumValid(1),
+        totalVendido: sumValid('$total'),
+        descontos: sumValid('$desconto'),
+        entregas: sumValid('$taxaEntrega'),
+      },
+    },
+  ])
+  const { todos, pedidos, totalVendido, descontos, entregas } = result ?? {
+    todos: 0,
+    pedidos: 0,
+    totalVendido: 0,
+    descontos: 0,
+    entregas: 0,
+  }
+
+  return {
+    pedidos,
+    cancelados: todos - pedidos,
+    totalVendido: money(totalVendido),
+    ticketMedio: pedidos > 0 ? money(totalVendido / pedidos) : 0,
+    descontos: money(descontos),
+    entregas: money(entregas),
+  }
+}
+
+// GET /api/pedidos (somente admin). Os filtros estão em utils/orderFilter.js
+export async function listOrders(req, res) {
+  const { filter, sort } = buildOrderFilter(req.query)
+  const [page, resumo, bairros] = await Promise.all([
+    paginate(req.query, filter, sort),
+    summarize(filter),
+    Order.distinct('endereco.bairro'),
+  ])
+  bairros.sort((a, b) => a.localeCompare(b, 'pt'))
+  res.json({ ...page, resumo, bairros })
+}
+
+// GET /api/pedidos/exportar (somente admin): mesmos filtros, em planilha CSV
+export async function exportOrders(req, res) {
+  const { filter, sort } = buildOrderFilter(req.query)
+  const orders = await Order.find(filter).sort(sort).lean()
+  res
+    .attachment('pedidos-tutookie.csv')
+    .type('text/csv; charset=utf-8')
+    .send(buildOrdersCsv(orders))
+}
+
+// GET /api/pedidos/meus?pagina=&limite= (cliente logado vê os próprios pedidos)
 export async function listMyOrders(req, res) {
-  const orders = await Order.find({ usuario: req.user._id })
-    .sort({ numero: -1 })
-    .limit(50)
-  res.json(orders.map(toOrder))
+  res.json(await paginate(req.query, { usuario: req.user._id }, { numero: -1 }))
 }
 
 // GET /api/pedidos/:id (admin ou dono do pedido)
@@ -247,12 +286,20 @@ export async function updateOrderStatus(req, res) {
     })
   }
 
-  const order = await Order.findByIdAndUpdate(
+  // Devolve o pedido como estava ANTES, para saber o status anterior
+  const previous = await Order.findByIdAndUpdate(
     req.params.id,
     { $set: { status } },
-    { returnDocument: 'after' },
+    { returnDocument: 'before' },
   )
-  if (!order) throw httpError(404, NOT_FOUND)
+  if (!previous) throw httpError(404, NOT_FOUND)
 
-  res.json(toOrder(order))
+  // Pedido cancelado devolve o uso do cupom (e, se for reativado, usa de novo)
+  const wasCanceled = previous.status === 'cancelado'
+  const isCanceled = status === 'cancelado'
+  if (previous.cupom && wasCanceled !== isCanceled) {
+    await changeCouponUses(previous.cupom.cupom, isCanceled ? -1 : 1)
+  }
+
+  res.json({ ...toOrder(previous), status })
 }

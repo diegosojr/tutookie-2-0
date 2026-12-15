@@ -1,8 +1,13 @@
 import Store from '../models/Store.js'
+import StoreImages, { IMAGE_FIELDS } from '../models/StoreImages.js'
 import { httpError } from '../utils/httpError.js'
-import { toStore } from '../utils/serializers.js'
+import { toStore, toStoreImages } from '../utils/serializers.js'
+import { parseHours } from '../utils/schedule.js'
 
-// GET /api/loja (público): WhatsApp e chave Pix mostrados na finalização
+const IMAGE_PATTERN = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/
+const MAX_IMAGE_LENGTH = 3000000
+
+// GET /api/loja (público): WhatsApp, chave Pix e horário de funcionamento
 export async function getStore(req, res) {
   const store = (await Store.findById('loja')) ?? new Store()
   res.json(toStore(store))
@@ -10,7 +15,8 @@ export async function getStore(req, res) {
 
 // PUT /api/loja (somente admin)
 export async function updateStore(req, res) {
-  const { whatsapp, pixChave, pixNome } = req.body ?? {}
+  const { whatsapp, pixChave, pixNome, horarios, fechadaTemporariamente } =
+    req.body ?? {}
   const errors = {}
   const changes = {}
 
@@ -36,6 +42,16 @@ export async function updateStore(req, res) {
     else changes.pixNome = name
   }
 
+  if (horarios !== undefined) {
+    const result = parseHours(horarios)
+    if (result.error) errors.horarios = result.error
+    else changes.horarios = result.horarios
+  }
+
+  if (fechadaTemporariamente !== undefined) {
+    changes.fechadaTemporariamente = Boolean(fechadaTemporariamente)
+  }
+
   if (Object.keys(errors).length > 0) {
     throw httpError(400, 'Dados inválidos. Corrija os campos indicados.', errors)
   }
@@ -46,4 +62,38 @@ export async function updateStore(req, res) {
     { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
   )
   res.json(toStore(store))
+}
+
+// GET /api/loja/imagens (público): logomarca, banner e ícone da aba
+export async function getStoreImages(req, res) {
+  const images = (await StoreImages.findById('imagens')) ?? new StoreImages()
+  res.json(toStoreImages(images))
+}
+
+// PUT /api/loja/imagens (somente admin). Imagem vazia = volta para a padrão.
+export async function updateStoreImages(req, res) {
+  const errors = {}
+  const changes = {}
+
+  for (const field of IMAGE_FIELDS) {
+    const value = req.body?.[field]
+    if (value === undefined) continue
+    if (value === '') changes[field] = ''
+    else if (typeof value !== 'string' || !IMAGE_PATTERN.test(value))
+      errors[field] = 'A imagem deve ser um arquivo JPG, PNG ou WebP.'
+    else if (value.length > MAX_IMAGE_LENGTH)
+      errors[field] = 'A imagem é muito grande. Envie uma imagem menor.'
+    else changes[field] = value
+  }
+
+  if (Object.keys(errors).length > 0) {
+    throw httpError(400, Object.values(errors)[0], errors)
+  }
+
+  const images = await StoreImages.findOneAndUpdate(
+    { _id: 'imagens' },
+    { $set: changes },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
+  )
+  res.json(toStoreImages(images))
 }

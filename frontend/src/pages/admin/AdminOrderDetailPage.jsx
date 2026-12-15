@@ -14,6 +14,7 @@ import {
 import { paymentLabel } from '../../utils/whatsapp.js'
 import { formatSchedule } from '../../utils/schedule.js'
 import StatusMessage from '../../components/StatusMessage.jsx'
+import OrderTotals from '../../components/OrderTotals.jsx'
 
 function AdminOrderDetailPage() {
   const { id } = useParams()
@@ -217,18 +218,7 @@ function AdminOrderDetailPage() {
           </table>
         </div>
 
-        <p className="summary__row">
-          <span>Subtotal</span>
-          <span>{formatPrice(item.subtotal)}</span>
-        </p>
-        <p className="summary__row">
-          <span>Entrega ({address.bairro})</span>
-          <span>{formatPrice(item.taxaEntrega)}</span>
-        </p>
-        <p className="summary__row summary__row--total">
-          <span>Total</span>
-          <span>{formatPrice(item.total)}</span>
-        </p>
+        <OrderTotals order={item} />
       </section>
     </>
   )

@@ -1,4 +1,4 @@
-// Documentação (OpenAPI) de bairros, pedidos e loja.
+// Documentação (OpenAPI) de bairros, pedidos, cupons e loja.
 // É juntada à documentação principal em docs/spec.js.
 const jsonBody = (schema) => ({
   required: true,
@@ -20,9 +20,28 @@ const idParam = (nome) => ({
   description: `ID ${nome} (24 caracteres)`,
 })
 const protegido = [{ bearerAuth: [] }]
+const query = (name, description, schema = { type: 'string' }) => ({
+  name,
+  in: 'query',
+  description,
+  schema,
+})
+const filtrosPedidos = [
+  query('q', 'Nome do cliente, telefone ou número do pedido'),
+  query('status', 'novo, confirmado, em_preparo, saiu_para_entrega, entregue ou cancelado'),
+  query('pagamento', 'pix, cartao ou dinheiro'),
+  query('bairro', 'Nome do bairro'),
+  query('periodo', '"pedido" = data da compra (padrão); "entrega" = data agendada'),
+  query('de', 'Data inicial (AAAA-MM-DD)'),
+  query('ate', 'Data final (AAAA-MM-DD)'),
+]
+const paginacao = [
+  query('pagina', 'Página (padrão 1)', { type: 'integer' }),
+  query('limite', 'Itens por página (padrão 10, máximo 50)', { type: 'integer' }),
+]
 
 export default {
-  tags: [{ name: 'Bairros' }, { name: 'Pedidos' }, { name: 'Loja' }],
+  tags: [{ name: 'Bairros' }, { name: 'Pedidos' }, { name: 'Cupons' }, { name: 'Loja' }],
   schemas: {
     Bairro: {
       type: 'object',
@@ -48,6 +67,63 @@ export default {
         whatsapp: { type: 'string', example: '5583999597702' },
         pixChave: { type: 'string', example: '' },
         pixNome: { type: 'string', example: 'Tutookie Cookies' },
+        horarios: {
+          type: 'array',
+          description: '7 dias, começando no domingo. Fechar às 00:00 = meia-noite',
+          items: {
+            type: 'object',
+            properties: {
+              aberto: { type: 'boolean', example: true },
+              abre: { type: 'string', example: '08:00' },
+              fecha: { type: 'string', example: '22:00' },
+            },
+          },
+        },
+        fechadaTemporariamente: { type: 'boolean', example: false },
+      },
+    },
+    ImagensLoja: {
+      type: 'object',
+      description: 'Imagens em data URL (JPG, PNG ou WebP). Vazio = imagem padrão',
+      properties: {
+        logo: { type: 'string', example: '' },
+        banner: { type: 'string', example: '' },
+        favicon: { type: 'string', example: '' },
+      },
+    },
+    CupomEntrada: {
+      type: 'object',
+      required: ['codigo', 'tipo'],
+      properties: {
+        codigo: { type: 'string', example: 'NATAL10' },
+        tipo: { type: 'string', enum: ['porcentagem', 'valor', 'frete_gratis'] },
+        valor: { type: 'number', example: 10, description: 'Porcentagem ou reais' },
+        escopo: { type: 'string', enum: ['todos', 'categorias', 'produtos'] },
+        categorias: { type: 'array', items: { type: 'string' }, example: [] },
+        produtos: { type: 'array', items: { type: 'string' }, example: [] },
+        pedidoMinimo: { type: 'number', example: 0 },
+        validoAte: { type: 'string', example: '2026-12-31', description: 'Vazio = não vence' },
+        limiteUsos: { type: 'integer', nullable: true, example: 100 },
+        ativo: { type: 'boolean', example: true },
+      },
+    },
+    Cupom: {
+      allOf: [
+        { $ref: '#/components/schemas/CupomEntrada' },
+        {
+          type: 'object',
+          properties: { id: { type: 'string' }, usos: { type: 'integer', example: 0 } },
+        },
+      ],
+    },
+    CupomConferido: {
+      type: 'object',
+      properties: {
+        codigo: { type: 'string', example: 'NATAL10' },
+        tipo: { type: 'string', example: 'porcentagem' },
+        valor: { type: 'number', example: 10 },
+        desconto: { type: 'number', example: 2.8 },
+        freteGratis: { type: 'boolean', example: false },
       },
     },
     PedidoEntrada: {
@@ -62,6 +138,18 @@ export default {
         bairroId: { type: 'string', example: 'COLE-AQUI-O-ID-DO-BAIRRO' },
         pagamento: { type: 'string', enum: ['pix', 'cartao', 'dinheiro'], example: 'pix' },
         observacao: { type: 'string', example: '' },
+        cupom: { type: 'string', example: '', description: 'Opcional' },
+        dataAgendamento: {
+          type: 'string',
+          example: '',
+          description:
+            'AAAA-MM-DD. Obrigatória com produto sob encomenda ou com a loja fechada',
+        },
+        horaAgendamento: {
+          type: 'string',
+          example: '',
+          description: 'HH:MM, de 30 em 30 minutos, dentro do horário da loja',
+        },
         itens: {
           type: 'array',
           items: {
@@ -83,14 +171,17 @@ export default {
         endereco: { type: 'object' },
         itens: { type: 'array', items: { type: 'object' } },
         subtotal: { type: 'number' },
+        cupom: { type: 'object', nullable: true, description: 'Código e tipo do cupom usado' },
+        desconto: { type: 'number' },
         taxaEntrega: { type: 'number' },
         total: { type: 'number' },
-        pagamento: { type: 'string', enum: ['pix', 'cartao'] },
+        pagamento: { type: 'string', enum: ['pix', 'cartao', 'dinheiro'] },
         status: {
           type: 'string',
           enum: ['novo', 'confirmado', 'em_preparo', 'saiu_para_entrega', 'entregue', 'cancelado'],
         },
         observacao: { type: 'string' },
+        agendamento: { type: 'string', nullable: true },
         criadoEm: { type: 'string' },
       },
     },
@@ -102,10 +193,159 @@ export default {
         limit: { type: 'integer' },
         total: { type: 'integer' },
         totalPages: { type: 'integer' },
+        resumo: {
+          type: 'object',
+          description: 'Totais dos pedidos filtrados, sem contar os cancelados',
+          properties: {
+            pedidos: { type: 'integer' },
+            cancelados: { type: 'integer' },
+            totalVendido: { type: 'number' },
+            ticketMedio: { type: 'number' },
+            descontos: { type: 'number' },
+            entregas: { type: 'number' },
+          },
+        },
+        bairros: { type: 'array', items: { type: 'string' } },
       },
     },
   },
   paths: {
+    '/api/cupons': {
+      get: {
+        tags: ['Cupons'],
+        summary: 'Lista os cupons (admin)',
+        security: protegido,
+        responses: {
+          200: {
+            description: 'Lista de cupons',
+            content: {
+              'application/json': {
+                schema: { type: 'array', items: { $ref: '#/components/schemas/Cupom' } },
+              },
+            },
+          },
+          401: erro('Sem login'),
+          403: erro('Sem permissão (somente admin)'),
+        },
+      },
+      post: {
+        tags: ['Cupons'],
+        summary: 'Cria um cupom (admin)',
+        security: protegido,
+        requestBody: jsonBody({ $ref: '#/components/schemas/CupomEntrada' }),
+        responses: {
+          201: ok('Cupom criado', '#/components/schemas/Cupom'),
+          400: erro('Dados inválidos'),
+          401: erro('Sem login'),
+          403: erro('Sem permissão (somente admin)'),
+          409: erro('Já existe um cupom com esse nome'),
+        },
+      },
+    },
+    '/api/cupons/validar': {
+      post: {
+        tags: ['Cupons'],
+        summary: 'Confere um cupom e calcula o desconto para os itens (público)',
+        requestBody: jsonBody({
+          type: 'object',
+          required: ['codigo', 'itens'],
+          properties: {
+            codigo: { type: 'string', example: 'NATAL10' },
+            itens: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  produtoId: { type: 'string', example: 'COLE-AQUI-O-ID-DO-PRODUTO' },
+                  quantidade: { type: 'integer', example: 2 },
+                },
+              },
+            },
+          },
+        }),
+        responses: {
+          200: ok('Cupom válido', '#/components/schemas/CupomConferido'),
+          400: erro('Cupom inválido, vencido, esgotado ou que não vale para os itens'),
+        },
+      },
+    },
+    '/api/cupons/{id}': {
+      get: {
+        tags: ['Cupons'],
+        summary: 'Detalha um cupom (admin)',
+        security: protegido,
+        parameters: [idParam('do cupom')],
+        responses: {
+          200: ok('Cupom', '#/components/schemas/Cupom'),
+          401: erro('Sem login'),
+          403: erro('Sem permissão (somente admin)'),
+          404: erro('Cupom não encontrado'),
+        },
+      },
+      put: {
+        tags: ['Cupons'],
+        summary: 'Edita, ativa ou desativa um cupom (admin)',
+        security: protegido,
+        parameters: [idParam('do cupom')],
+        requestBody: jsonBody({ $ref: '#/components/schemas/CupomEntrada' }),
+        responses: {
+          200: ok('Cupom atualizado', '#/components/schemas/Cupom'),
+          400: erro('Dados inválidos'),
+          401: erro('Sem login'),
+          403: erro('Sem permissão (somente admin)'),
+          404: erro('Cupom não encontrado'),
+          409: erro('Já existe um cupom com esse nome'),
+        },
+      },
+      delete: {
+        tags: ['Cupons'],
+        summary: 'Exclui um cupom (admin). Os pedidos que já usaram não mudam',
+        security: protegido,
+        parameters: [idParam('do cupom')],
+        responses: {
+          204: { description: 'Cupom excluído' },
+          401: erro('Sem login'),
+          403: erro('Sem permissão (somente admin)'),
+          404: erro('Cupom não encontrado'),
+        },
+      },
+    },
+    '/api/loja/imagens': {
+      get: {
+        tags: ['Loja'],
+        summary: 'Mostra a logomarca, o banner e o ícone enviados pelo painel',
+        responses: { 200: ok('Imagens da loja', '#/components/schemas/ImagensLoja') },
+      },
+      put: {
+        tags: ['Loja'],
+        summary: 'Altera as imagens da loja (admin). Envie só as que mudaram',
+        security: protegido,
+        requestBody: jsonBody({ $ref: '#/components/schemas/ImagensLoja' }),
+        responses: {
+          200: ok('Imagens salvas', '#/components/schemas/ImagensLoja'),
+          400: erro('Imagem inválida'),
+          401: erro('Sem login'),
+          403: erro('Sem permissão (somente admin)'),
+        },
+      },
+    },
+    '/api/pedidos/exportar': {
+      get: {
+        tags: ['Pedidos'],
+        summary: 'Baixa os pedidos filtrados em planilha CSV (admin)',
+        security: protegido,
+        parameters: filtrosPedidos,
+        responses: {
+          200: {
+            description: 'Planilha CSV',
+            content: { 'text/csv': { schema: { type: 'string' } } },
+          },
+          400: erro('Filtro inválido'),
+          401: erro('Sem login'),
+          403: erro('Sem permissão (somente admin)'),
+        },
+      },
+    },
     '/api/bairros': {
       get: {
         tags: ['Bairros'],
@@ -167,12 +407,12 @@ export default {
     '/api/loja': {
       get: {
         tags: ['Loja'],
-        summary: 'Mostra o WhatsApp e a chave Pix da loja',
+        summary: 'Mostra o WhatsApp, a chave Pix e o horário de funcionamento',
         responses: { 200: ok('Configurações da loja', '#/components/schemas/Loja') },
       },
       put: {
         tags: ['Loja'],
-        summary: 'Altera o WhatsApp e a chave Pix (admin)',
+        summary: 'Altera o WhatsApp, a chave Pix e o horário (admin)',
         security: protegido,
         requestBody: jsonBody({ $ref: '#/components/schemas/Loja' }),
         responses: {
@@ -195,13 +435,9 @@ export default {
       },
       get: {
         tags: ['Pedidos'],
-        summary: 'Lista os pedidos, do mais novo ao mais antigo (admin)',
+        summary: 'Lista os pedidos com filtros e totais (admin)',
         security: protegido,
-        parameters: [
-          { name: 'status', in: 'query', schema: { type: 'string' }, description: 'Filtra por status' },
-          { name: 'pagina', in: 'query', schema: { type: 'integer' } },
-          { name: 'limite', in: 'query', schema: { type: 'integer' } },
-        ],
+        parameters: [...filtrosPedidos, ...paginacao],
         responses: {
           200: ok('Lista paginada', '#/components/schemas/ListaPedidos'),
           401: erro('Sem login'),
@@ -214,7 +450,11 @@ export default {
         tags: ['Pedidos'],
         summary: 'Lista os pedidos do cliente logado',
         security: protegido,
-        responses: { 200: { description: 'Meus pedidos' }, 401: erro('Sem login') },
+        parameters: paginacao,
+        responses: {
+          200: ok('Lista paginada (sem resumo e bairros)', '#/components/schemas/ListaPedidos'),
+          401: erro('Sem login'),
+        },
       },
     },
     '/api/pedidos/{id}': {

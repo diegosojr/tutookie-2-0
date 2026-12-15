@@ -37,7 +37,12 @@ export function buildWhatsAppMessage(order) {
     items,
     '',
     `Subtotal: ${formatPrice(order.subtotal)}`,
-    `Entrega (${address.bairro}): ${formatPrice(order.taxaEntrega)}`,
+    ...(order.desconto > 0
+      ? [`Desconto (cupom ${order.cupom.codigo}): -${formatPrice(order.desconto)}`]
+      : []),
+    order.cupom?.tipo === 'frete_gratis'
+      ? `Entrega (${address.bairro}): grátis (cupom ${order.cupom.codigo})`
+      : `Entrega (${address.bairro}): ${formatPrice(order.taxaEntrega)}`,
     `Total: ${formatPrice(order.total)}`,
     `Pagamento: ${paymentLabel(order.pagamento)}`,
     order.agendamento
