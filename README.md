@@ -406,10 +406,11 @@ API e o site juntos em um aplicativo só. Na pasta principal, `npm run build` mo
 
 | Campo | Valor |
 |---|---|
-| Framework | Express |
+| Framework | Outro (*Other*) |
 | Versão do Node.js | 24 |
 | Diretório raiz | pasta principal do repositório (`/`) |
-| Comando de build | `build` |
+| Comando de build | Nenhum (o `npm install` da pasta principal já monta tudo) |
+| Diretório de saída | vazio |
 | Arquivo de entrada | `server.cjs` |
 | Variáveis de ambiente | importar `backend/.env.producao` (`MONGODB_URI` e `JWT_SECRET`) |
 
