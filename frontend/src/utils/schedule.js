@@ -34,28 +34,39 @@ const toTime = (minutes) =>
 // Abertura e fechamento em minutos. Fechar às 00:00 = meia-noite. Fechar antes
 // da hora de abrir = na madrugada seguinte: sexta das 14:00 às 02:00 termina no
 // sábado, e o fechamento passa de 24 horas.
-function dayRange(day) {
-  if (!day?.aberto) return null
-  const open = toMinutes(day.abre)
-  const close = toMinutes(day.fecha) || DAY_MINUTES
+function toRange({ abre, fecha }) {
+  const open = toMinutes(abre)
+  const close = toMinutes(fecha) || DAY_MINUTES
   return { open, close: close <= open ? close + DAY_MINUTES : close }
+}
+
+// Todos os horários de um dia, em ordem. O dia tem um horário principal e pode
+// ter outros em "extras" (das 09:00 às 12:00 e das 14:00 às 22:00).
+function dayRanges(day) {
+  if (!day?.aberto) return []
+  return [day, ...(day.extras ?? [])]
+    .map(toRange)
+    .sort((a, b) => a.open - b.open)
 }
 
 // Períodos de funcionamento dentro de uma data, contando a madrugada que sobrou
 // do dia anterior. Sábado pode ter 00:00–02:00 (da sexta) e 14:00–22:00.
 function periodsOf(hours, weekday) {
-  const before = dayRange(hours[(weekday + 6) % 7])
-  const own = dayRange(hours[weekday])
+  const before = dayRanges(hours[(weekday + 6) % 7])
+    .filter(({ close }) => close > DAY_MINUTES)
+    .map(({ close }) => ({ open: 0, close: close - DAY_MINUTES }))
+  const own = dayRanges(hours[weekday]).map(({ open, close }) => ({
+    open,
+    close: Math.min(close, DAY_MINUTES),
+  }))
+
   const periods = []
-  if (before?.close > DAY_MINUTES) {
-    periods.push({ open: 0, close: before.close - DAY_MINUTES })
-  }
-  if (own) {
-    const close = Math.min(own.close, DAY_MINUTES)
-    const last = periods[0]
-    // A madrugada emendou com a abertura do dia: vira um período só
-    if (last && last.close >= own.open) last.close = Math.max(last.close, close)
-    else periods.push({ open: own.open, close })
+  for (const period of [...before, ...own]) {
+    const last = periods.at(-1)
+    // Um horário emendou no outro: vira um período só
+    if (last && last.close >= period.open) {
+      last.close = Math.max(last.close, period.close)
+    } else periods.push(period)
   }
   return periods
 }
@@ -66,12 +77,24 @@ const describePeriods = (periods) =>
     .map(({ open, close }) => `das ${toTime(open)} às ${toTime(close)}`)
     .join(' e ')
 
+// Máximo de horários no mesmo dia (o servidor confere)
+export const MAX_PERIODS = 3
+
 // Para o painel: em que dia a loja fecha, quando passa da meia-noite
-export function closesNextDay(day, weekday) {
-  if (!day.abre || !day.fecha || day.abre === day.fecha) return ''
-  return dayRange(day)?.close > DAY_MINUTES
+export function closesNextDay(period, weekday) {
+  if (!period.abre || !period.fecha || period.abre === period.fecha) return ''
+  return toRange(period).close > DAY_MINUTES
     ? WEEKDAYS[(weekday + 1) % 7].toLowerCase()
     : ''
+}
+
+// Para o rodapé: ["09:00 – 12:00", "14:00 – 22:00"], vazio = não abre
+export function listPeriods(day) {
+  return dayRanges(day).map(({ open, close }) =>
+    open === 0 && close === DAY_MINUTES
+      ? '24 horas'
+      : `${toTime(open)} – ${toTime(close)}`,
+  )
 }
 
 // Data de um instante (AAAA-MM-DD) no horário da loja
@@ -94,32 +117,33 @@ export function getStoreStatus(store, now) {
   const today = local.getUTCDay()
   const minutes = local.getUTCHours() * 60 + local.getUTCMinutes()
   const yesterday = (today + 6) % 7
-  const isWithin = (range, at) => range && at >= range.open && at < range.close
+  const findOpen = (weekday, at) =>
+    dayRanges(store.horarios[weekday]).find(
+      ({ open, close }) => at >= open && at < close,
+    )
 
   // De madrugada, pode ser o horário de ontem que ainda não terminou
-  const current = isWithin(dayRange(store.horarios[today]), minutes)
-    ? store.horarios[today]
-    : isWithin(dayRange(store.horarios[yesterday]), minutes + DAY_MINUTES)
-      ? store.horarios[yesterday]
-      : null
+  const current = findOpen(today, minutes) ?? findOpen(yesterday, minutes + DAY_MINUTES)
   if (current) {
-    const allDay = current.abre === current.fecha
+    const allDay = current.close - current.open === DAY_MINUTES
     return {
       open: true,
       title: 'Loja aberta',
-      detail: allDay ? '24 horas' : `até ${current.fecha}`,
+      detail: allDay ? '24 horas' : `até ${toTime(current.close)}`,
     }
   }
 
   // Procura a próxima abertura, começando por hoje
   for (let offset = 0; offset <= 7; offset += 1) {
     const weekday = (today + offset) % 7
-    const day = store.horarios[weekday]
-    if (!day.aberto || (offset === 0 && minutes >= toMinutes(day.abre))) continue
+    const next = dayRanges(store.horarios[weekday]).find(
+      ({ open }) => offset > 0 || open > minutes,
+    )
+    if (!next) continue
 
     const when =
       offset === 0 ? 'hoje' : offset === 1 ? 'amanhã' : WEEKDAYS[weekday].toLowerCase()
-    return { open: false, title: 'Loja fechada', detail: `abre ${when} às ${day.abre}` }
+    return { open: false, title: 'Loja fechada', detail: `abre ${when} às ${toTime(next.open)}` }
   }
   return { open: false, title: 'Loja fechada no momento', detail: '' }
 }

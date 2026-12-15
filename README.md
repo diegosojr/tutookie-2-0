@@ -282,7 +282,7 @@ as taxas de **todos** os pedidos filtrados. Pedidos cancelados não entram nos v
 | Pedido: troco | Opcional, só em dinheiro; não pode ser menor que o total |
 | Cupom: nome | Obrigatório, 3 a 20 letras sem acento, números, `-` ou `_`, **único** (409 se repetido) |
 | Cupom: desconto | Porcentagem até 100 ou valor em reais; não se aplica a frete grátis |
-| Loja: horários | 7 dias; fechar às `00:00` = meia-noite; fechar antes da hora de abrir = madrugada do dia seguinte (sexta das 14:00 às 02:00) |
+| Loja: horários | 7 dias; fechar às `00:00` = meia-noite; fechar antes da hora de abrir = madrugada do dia seguinte (sexta das 14:00 às 02:00); até 3 horários no mesmo dia, sem um invadir o outro |
 | Loja: retirada | Endereço obrigatório quando a retirada está ativa |
 
 Outras regras:
@@ -385,7 +385,7 @@ O script também desliga o rodapé do Chrome no painel, que fazia a impressora p
 
 ### Horário de funcionamento
 
-- Em **Horários**, o admin define para cada dia da semana se a loja abre e das quantas às quantas horas. Também dá para **fechar temporariamente**, sem mudar os horários.
+- Em **Horários**, o admin define para cada dia da semana se a loja abre e das quantas às quantas horas, com até 3 horários no mesmo dia (das 09:00 às 12:00 e das 14:00 às 22:00). Também dá para **fechar temporariamente**, sem mudar os horários.
 - O cliente vê no topo do site se a loja está aberta (e até que horas) ou fechada (e quando abre). A semana completa fica no rodapé.
 - Com a loja **fechada**, só é possível comprar com entrega agendada. Os horários de agendamento seguem o funcionamento de cada dia.
 

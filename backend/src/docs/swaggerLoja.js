@@ -81,6 +81,15 @@ export default {
                 example: '22:00',
                 description: 'Antes de "abre" = fecha na madrugada do dia seguinte',
               },
+              extras: {
+                type: 'array',
+                description: 'Outros horários do mesmo dia (até 2), sem repetir o principal',
+                items: {
+                  type: 'object',
+                  properties: { abre: { type: 'string' }, fecha: { type: 'string' } },
+                },
+                example: [],
+              },
             },
           },
         },

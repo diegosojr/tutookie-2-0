@@ -34,28 +34,39 @@ const toTime = (minutes) =>
 // Abertura e fechamento em minutos. Fechar às 00:00 = meia-noite. Fechar antes
 // da hora de abrir = na madrugada seguinte: sexta das 14:00 às 02:00 termina no
 // sábado, e o fechamento passa de 24 horas.
-function dayRange(day) {
-  if (!day?.aberto) return null
-  const open = toMinutes(day.abre)
-  const close = toMinutes(day.fecha) || DAY_MINUTES
+function toRange({ abre, fecha }) {
+  const open = toMinutes(abre)
+  const close = toMinutes(fecha) || DAY_MINUTES
   return { open, close: close <= open ? close + DAY_MINUTES : close }
+}
+
+// Todos os horários de um dia, em ordem. O dia tem um horário principal e pode
+// ter outros em "extras" (das 09:00 às 12:00 e das 14:00 às 22:00).
+function dayRanges(day) {
+  if (!day?.aberto) return []
+  return [day, ...(day.extras ?? [])]
+    .map(toRange)
+    .sort((a, b) => a.open - b.open)
 }
 
 // Períodos de funcionamento dentro de uma data, contando a madrugada que sobrou
 // do dia anterior. Sábado pode ter 00:00–02:00 (da sexta) e 14:00–22:00.
 function periodsOf(hours, weekday) {
-  const before = dayRange(hours[(weekday + 6) % 7])
-  const own = dayRange(hours[weekday])
+  const before = dayRanges(hours[(weekday + 6) % 7])
+    .filter(({ close }) => close > DAY_MINUTES)
+    .map(({ close }) => ({ open: 0, close: close - DAY_MINUTES }))
+  const own = dayRanges(hours[weekday]).map(({ open, close }) => ({
+    open,
+    close: Math.min(close, DAY_MINUTES),
+  }))
+
   const periods = []
-  if (before?.close > DAY_MINUTES) {
-    periods.push({ open: 0, close: before.close - DAY_MINUTES })
-  }
-  if (own) {
-    const close = Math.min(own.close, DAY_MINUTES)
-    const last = periods[0]
-    // A madrugada emendou com a abertura do dia: vira um período só
-    if (last && last.close >= own.open) last.close = Math.max(last.close, close)
-    else periods.push({ open: own.open, close })
+  for (const period of [...before, ...own]) {
+    const last = periods.at(-1)
+    // Um horário emendou no outro: vira um período só
+    if (last && last.close >= period.open) {
+      last.close = Math.max(last.close, period.close)
+    } else periods.push(period)
   }
   return periods
 }
@@ -84,6 +95,8 @@ export function isStoreOpen(store, date = new Date()) {
   )
 }
 
+const MAX_EXTRAS = 2
+
 // Confere os 7 dias enviados pelo painel. Devolve { horarios } ou { error }.
 export function parseHours(value) {
   if (!Array.isArray(value) || value.length !== 7) {
@@ -93,19 +106,42 @@ export function parseHours(value) {
   const horarios = []
   for (const [index, day] of value.entries()) {
     const aberto = day?.aberto === true
-    const abre = String(day?.abre ?? '')
-    const fecha = String(day?.fecha ?? '')
+    const extras = day?.extras ?? []
+    if (!Array.isArray(extras) || extras.length > MAX_EXTRAS) {
+      return { error: `Cada dia pode ter até ${MAX_EXTRAS + 1} horários: ${WEEKDAYS[index]}.` }
+    }
+    const periods = [day, ...extras].map((period) => ({
+      abre: String(period?.abre ?? ''),
+      fecha: String(period?.fecha ?? ''),
+    }))
 
-    if (!TIME_PATTERN.test(abre) || !TIME_PATTERN.test(fecha)) {
+    if (
+      periods.some(
+        ({ abre, fecha }) => !TIME_PATTERN.test(abre) || !TIME_PATTERN.test(fecha),
+      )
+    ) {
       return { error: `Informe os horários de abrir e fechar: ${WEEKDAYS[index]}.` }
     }
     // 00:00 às 00:00 é o dia inteiro; nos outros casos, iguais é engano
-    if (aberto && abre === fecha && abre !== '00:00') {
+    if (
+      aberto &&
+      periods.some(({ abre, fecha }) => abre === fecha && abre !== '00:00')
+    ) {
       return {
         error: `Os horários de abrir e fechar não podem ser iguais: ${WEEKDAYS[index]}.`,
       }
     }
-    horarios.push({ aberto, abre, fecha })
+
+    // Guarda em ordem: o primeiro do dia é o principal
+    periods.sort((a, b) => toMinutes(a.abre) - toMinutes(b.abre))
+    const ranges = periods.map(toRange)
+    if (aberto && ranges.some((range, i) => i > 0 && range.open < ranges[i - 1].close)) {
+      return {
+        error: `Um horário começa antes de o outro terminar: ${WEEKDAYS[index]}.`,
+      }
+    }
+    const [main, ...others] = periods
+    horarios.push({ aberto, ...main, extras: others })
   }
   return { horarios }
 }

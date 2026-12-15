@@ -647,3 +647,8 @@
   flex-shrink: 0;
   max-width: 60%;
 }
+
+.hours-list__period {
+  display: block;
+  text-align: right;
+}

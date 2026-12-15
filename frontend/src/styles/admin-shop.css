@@ -224,13 +224,73 @@
   font: inherit;
 }
 
+.hours-form__periods {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
 .hours-form__next {
-  flex-basis: 100%;
+  margin: var(--space-1) 0 0;
   color: var(--color-orange-strong);
   font-size: 0.875rem;
 }
 
+.hours-form__remove {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  background: none;
+  border: 1.5px solid var(--color-border);
+  border-radius: 50%;
+  color: #8c1d18;
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.hours-form__add {
+  min-height: 1.75rem;
+  font-size: 0.9375rem;
+}
+
+/* No celular, os dois horários e o botão de remover cabem na mesma linha */
+@media (max-width: 39.99rem) {
+  .hours-form__periods,
+  .hours-form__periods > div {
+    width: 100%;
+  }
+
+  .hours-form__times {
+    flex-wrap: nowrap;
+    gap: 0.375rem;
+  }
+
+  .hours-form__times label {
+    flex: none;
+  }
+
+  .hours-form__times input {
+    flex: 0 1 7rem;
+    min-width: 0;
+    padding-inline: 0.35rem;
+  }
+}
+
+/* Em telas estreitas o reloginho cobriria a hora; tocar no campo já abre */
+@media (max-width: 24rem) {
+  .hours-form__times input::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+}
+
 @media (min-width: 40rem) {
+  .hours-form__periods {
+    justify-items: end;
+  }
+
   .hours-form__next {
     text-align: right;
   }

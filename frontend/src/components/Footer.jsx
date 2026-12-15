@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useStore } from '../hooks/useStore.js'
-import { WEEKDAYS, WEEK_ORDER } from '../utils/schedule.js'
+import { listPeriods, WEEKDAYS, WEEK_ORDER } from '../utils/schedule.js'
 
 function Footer() {
   const { images, store } = useStore()
@@ -38,16 +38,17 @@ function Footer() {
             <p className="site-footer__title">Horário de funcionamento</p>
             <dl className="hours-list">
               {WEEK_ORDER.map((weekday) => {
-                const day = store.horarios[weekday]
+                const periods = listPeriods(store.horarios[weekday])
                 return (
                   <div key={weekday}>
                     <dt>{WEEKDAYS[weekday].replace('-feira', '')}</dt>
                     <dd>
-                      {!day.aberto
-                        ? 'Fechada'
-                        : day.abre === day.fecha
-                          ? '24 horas'
-                          : `${day.abre} – ${day.fecha}`}
+                      {periods.length === 0 && 'Fechada'}
+                      {periods.map((period) => (
+                        <span key={period} className="hours-list__period">
+                          {period}
+                        </span>
+                      ))}
                     </dd>
                   </div>
                 )

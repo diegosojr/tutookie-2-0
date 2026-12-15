@@ -2,7 +2,13 @@ import mongoose from 'mongoose'
 import { defaultHours } from '../utils/schedule.js'
 
 const daySchema = new mongoose.Schema(
-  { aberto: Boolean, abre: String, fecha: String },
+  {
+    aberto: Boolean,
+    abre: String,
+    fecha: String,
+    // Outros horários do mesmo dia (depois do almoço, por exemplo)
+    extras: [{ _id: false, abre: String, fecha: String }],
+  },
   { _id: false },
 )
 

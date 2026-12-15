@@ -76,7 +76,15 @@ export function toStore(store) {
     whatsapp: s.whatsapp,
     pixChave: s.pixChave ?? '',
     pixNome: s.pixNome ?? '',
-    horarios: s.horarios.map(({ aberto, abre, fecha }) => ({ aberto, abre, fecha })),
+    horarios: s.horarios.map(({ aberto, abre, fecha, extras }) => ({
+      aberto,
+      abre,
+      fecha,
+      extras: (extras ?? []).map((period) => ({
+        abre: period.abre,
+        fecha: period.fecha,
+      })),
+    })),
     fechadaTemporariamente: s.fechadaTemporariamente ?? false,
     retiradaAtiva: s.retiradaAtiva ?? false,
     retiradaEndereco: s.retiradaEndereco ?? '',
