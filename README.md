@@ -255,11 +255,13 @@ Exemplo: `GET /api/produtos?q=torta&pagina=1&limite=8`. A resposta traz
 | `pagamento` | `pix`, `cartao` ou `dinheiro` |
 | `tipoEntrega` | `entrega` ou `retirada` |
 | `bairro` | Nome do bairro |
+| `categoria` | ID da categoria: pedidos com pelo menos um produto dela |
 | `periodo` | `pedido` (data da compra, padrão) ou `entrega` (data agendada) |
 | `de` e `ate` | Datas no formato `AAAA-MM-DD` |
 
 A listagem também devolve `resumo`, com o total vendido, o valor médio, os descontos e
 as taxas de **todos** os pedidos filtrados. Pedidos cancelados não entram nos valores.
+Com `categoria`, `resumo.categoria` traz quanto e quantos itens foram vendidos só dela.
 
 ## Validações e regras de negócio (backend)
 
@@ -398,7 +400,7 @@ O script também desliga o rodapé do Chrome no painel, que fazia a impressora p
 
 ### Relatório de pedidos
 
-- Filtros por período (compra ou entrega agendada), status, pagamento, entrega ou retirada, bairro e cliente, com atalhos como "Entregas agendadas para hoje" e "Este mês".
+- Filtros por período (compra ou entrega agendada), status, pagamento, entrega ou retirada, bairro, categoria do produto (Natal, Páscoa...) e cliente, com atalhos como "Entregas agendadas para hoje" e "Este mês".
 - Totais dos pedidos filtrados e botão para **baixar a planilha (CSV)**, que abre no Excel.
 
 ## Publicação e backup

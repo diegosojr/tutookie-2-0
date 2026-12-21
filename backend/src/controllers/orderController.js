@@ -2,6 +2,7 @@ import mongoose from 'mongoose'
 import Order, { DELIVERY_TYPES, PAYMENTS, STATUSES } from '../models/Order.js'
 import Coupon from '../models/Coupon.js'
 import Neighborhood from '../models/Neighborhood.js'
+import Product from '../models/Product.js'
 import Store from '../models/Store.js'
 import { nextSequence } from '../models/Counter.js'
 import { httpError } from '../utils/httpError.js'
@@ -244,13 +245,42 @@ async function paginate(query, filter, sort) {
   return { data: orders.map(toOrder), page, limit, total, totalPages }
 }
 
+// Filtros do painel. A categoria vale para pedidos com PELO MENOS um produto
+// dela; "categoryProducts" serve para somar só esses produtos nos totais.
+async function readOrderFilter(query) {
+  const { filter, sort } = buildOrderFilter(query)
+  if (!query.categoria) return { filter, sort, categoryProducts: null }
+
+  if (!mongoose.isObjectIdOrHexString(query.categoria)) {
+    throw httpError(400, 'Categoria inválida.')
+  }
+  const categoryProducts = await Product.find({ categoria: query.categoria }).distinct('_id')
+  filter['itens.produto'] = { $in: categoryProducts }
+  return { filter, sort, categoryProducts }
+}
+
 // Totais de todos os pedidos filtrados (cancelados não entram nos valores)
-async function summarize(filter) {
+async function summarize(filter, categoryProducts) {
   const sumValid = (value) => ({
     $sum: {
       $cond: [{ $eq: ['$status', 'cancelado'] }, 0, { $ifNull: [value, 0] }],
     },
   })
+  // Soma um campo só nos itens da categoria escolhida
+  const sumCategory = (field) =>
+    sumValid({
+      $sum: {
+        $map: {
+          input: {
+            $filter: {
+              input: '$itens',
+              cond: { $in: ['$$this.produto', categoryProducts ?? []] },
+            },
+          },
+          in: `$$this.${field}`,
+        },
+      },
+    })
   const [result] = await Order.aggregate([
     { $match: filter },
     {
@@ -261,6 +291,8 @@ async function summarize(filter) {
         totalVendido: sumValid('$total'),
         descontos: sumValid('$desconto'),
         entregas: sumValid('$taxaEntrega'),
+        vendidoCategoria: sumCategory('subtotal'),
+        itensCategoria: sumCategory('quantidade'),
       },
     },
   ])
@@ -279,15 +311,20 @@ async function summarize(filter) {
     ticketMedio: pedidos > 0 ? money(totalVendido / pedidos) : 0,
     descontos: money(descontos),
     entregas: money(entregas),
+    // Só com o filtro de categoria: produtos dela, antes do desconto de cupom
+    categoria: categoryProducts && {
+      totalVendido: money(result?.vendidoCategoria ?? 0),
+      itens: result?.itensCategoria ?? 0,
+    },
   }
 }
 
 // GET /api/pedidos (somente admin). Os filtros estão em utils/orderFilter.js
 export async function listOrders(req, res) {
-  const { filter, sort } = buildOrderFilter(req.query)
+  const { filter, sort, categoryProducts } = await readOrderFilter(req.query)
   const [page, resumo, bairros] = await Promise.all([
     paginate(req.query, filter, sort),
-    summarize(filter),
+    summarize(filter, categoryProducts),
     Order.distinct('endereco.bairro'),
   ])
   res.json({
@@ -300,7 +337,7 @@ export async function listOrders(req, res) {
 
 // GET /api/pedidos/exportar (somente admin): mesmos filtros, em planilha CSV
 export async function exportOrders(req, res) {
-  const { filter, sort } = buildOrderFilter(req.query)
+  const { filter, sort } = await readOrderFilter(req.query)
   const orders = await Order.find(filter).sort(sort).lean()
   res
     .attachment('pedidos-tutookie.csv')

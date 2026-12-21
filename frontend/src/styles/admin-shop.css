@@ -131,7 +131,9 @@
   gap: var(--space-3);
 }
 
+/* Largura para caber R$ 99.999,99 em uma linha */
 .stats--compact {
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
   margin: 0 0 var(--space-3);
 }
 

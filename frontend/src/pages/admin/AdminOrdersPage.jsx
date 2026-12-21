@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAsyncData } from '../../hooks/useAsyncData.js'
 import { listOrders, downloadOrders } from '../../services/adminService.js'
+import { listCategories } from '../../services/productService.js'
 import { formatPrice } from '../../utils/format.js'
 import { onOrdersChanged } from '../../utils/ordersEvents.js'
 import {
@@ -26,6 +27,7 @@ const EMPTY_FILTERS = {
   pagamento: '',
   tipoEntrega: '',
   bairro: '',
+  categoria: '',
   periodo: 'pedido',
   de: '',
   ate: '',
@@ -63,9 +65,25 @@ const PRESETS = [
   },
 ]
 
-function OrdersSummary({ summary }) {
+function OrdersSummary({ summary, categoryName }) {
+  // Com o filtro de categoria, separa o que é dela do total dos pedidos
   const items = [
-    { label: 'Total vendido', value: formatPrice(summary.totalVendido) },
+    ...(summary.categoria
+      ? [
+          {
+            label: `Vendido em ${categoryName}`,
+            value: formatPrice(summary.categoria.totalVendido),
+          },
+          {
+            label: `Itens de ${categoryName}`,
+            value: summary.categoria.itens,
+          },
+        ]
+      : []),
+    {
+      label: summary.categoria ? 'Total dos pedidos' : 'Total vendido',
+      value: formatPrice(summary.totalVendido),
+    },
     { label: 'Pedidos válidos', value: summary.pedidos },
     { label: 'Valor médio por pedido', value: formatPrice(summary.ticketMedio) },
     { label: 'Taxas de entrega', value: formatPrice(summary.entregas) },
@@ -86,6 +104,8 @@ function OrdersSummary({ summary }) {
       <p className="field__hint">
         Os valores somam todos os pedidos encontrados pelos filtros, menos os
         cancelados.
+        {summary.categoria &&
+          ` O valor de ${categoryName} conta só os produtos dessa categoria, sem a taxa de entrega e antes do desconto de cupom.`}
       </p>
     </>
   )
@@ -105,6 +125,7 @@ function AdminOrdersPage() {
     [filters, page],
   )
   const orders = useAsyncData(fetchOrders)
+  const categories = useAsyncData(listCategories).data ?? []
 
   // Entrou pedido novo ou alguém respondeu um: atualiza a lista
   const { reload } = orders
@@ -176,7 +197,13 @@ function AdminOrdersPage() {
         />
       ) : (
         <>
-          <OrdersSummary summary={orders.data.resumo} />
+          <OrdersSummary
+            summary={orders.data.resumo}
+            categoryName={
+              categories.find((category) => category.id === filters.categoria)?.nome ??
+              'categoria'
+            }
+          />
 
           <div className="page-actions orders-count">
             <p className="catalog__count" role="status">
@@ -352,6 +379,23 @@ function AdminOrdersPage() {
             value={draft.ate}
             onChange={handleChange}
           />
+        </div>
+
+        <div className="field">
+          <label htmlFor="filtro-categoria">Categoria do produto</label>
+          <select
+            id="filtro-categoria"
+            name="categoria"
+            value={draft.categoria}
+            onChange={handleChange}
+          >
+            <option value="">Todas</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.nome}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="field">
