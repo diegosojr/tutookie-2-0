@@ -1,4 +1,6 @@
 
+import { formatPrice } from './format.js'
+
 export const STATUS_LABELS = {
   novo: 'Novo',
   confirmado: 'Confirmado',
@@ -25,10 +27,28 @@ export function statusLabel(status, tipoEntrega) {
   return pickup || (STATUS_LABELS[status] ?? status)
 }
 
+// "Rua A, 10 (apto 2)". Pedido lançado pela loja pode ter partes vazias.
+export function formatStreet({ rua, numero, complemento }) {
+  const street = [rua, numero].filter(Boolean).join(', ')
+  return [street, complemento && `(${complemento})`].filter(Boolean).join(' ')
+}
+
 // "Rua A, 10 (apto 2) — Centro"
-export function formatAddress(address) {
-  const complement = address.complemento ? ` (${address.complemento})` : ''
-  return `${address.rua}, ${address.numero}${complement} — ${address.bairro}`
+export const formatAddress = (address) =>
+  [formatStreet(address), address.bairro].filter(Boolean).join(' — ') ||
+  'Endereço não informado'
+
+// Quanto falta receber: zero se pagou tudo
+export const amountDue = (order) =>
+  order.pago ? 0 : Math.round((order.total - (order.valorPago ?? 0)) * 100) / 100
+
+export const hasPhone = (order) =>
+  order.cliente.telefone.replace(/\D/g, '').length >= 10
+
+// "Pago", "A pagar" ou "Falta R$ 35,00"
+export function paidLabel(order) {
+  if (order.pago) return 'Pago'
+  return order.valorPago > 0 ? `Falta ${formatPrice(amountDue(order))}` : 'A pagar'
 }
 
 // "Entrega agendada para: ..." ou "Retirada: o quanto antes"

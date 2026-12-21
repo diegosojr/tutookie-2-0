@@ -8,6 +8,7 @@ import { onOrdersChanged } from '../../utils/ordersEvents.js'
 import {
   STATUS_OPTIONS,
   isPickup,
+  paidLabel,
   statusLabel,
   statusTagClass,
   formatDateTime,
@@ -87,7 +88,7 @@ function OrdersSummary({ summary, categoryName }) {
     { label: 'Pedidos válidos', value: summary.pedidos },
     { label: 'Valor médio por pedido', value: formatPrice(summary.ticketMedio) },
     { label: 'Taxas de entrega', value: formatPrice(summary.entregas) },
-    { label: 'Descontos de cupons', value: formatPrice(summary.descontos) },
+    { label: 'Descontos', value: formatPrice(summary.descontos) },
     { label: 'Cancelados', value: summary.cancelados },
   ]
 
@@ -105,7 +106,7 @@ function OrdersSummary({ summary, categoryName }) {
         Os valores somam todos os pedidos encontrados pelos filtros, menos os
         cancelados.
         {summary.categoria &&
-          ` O valor de ${categoryName} conta só os produtos dessa categoria, sem a taxa de entrega e antes do desconto de cupom.`}
+          ` O valor de ${categoryName} conta só os produtos dessa categoria, sem a taxa de entrega e antes dos descontos.`}
       </p>
     </>
   )
@@ -255,7 +256,11 @@ function AdminOrdersPage() {
                     </th>
                     <td>{formatDateTime(order.criadoEm)}</td>
                     <td>{order.cliente.nome}</td>
-                    <td>{isPickup(order) ? 'Retirada' : order.endereco.bairro}</td>
+                    <td>
+                      {isPickup(order)
+                        ? 'Retirada'
+                        : order.endereco.bairro || 'Não informado'}
+                    </td>
                     <td>
                       {order.agendamento
                         ? formatSchedule(order.agendamento)
@@ -263,8 +268,8 @@ function AdminOrdersPage() {
                     </td>
                     <td>
                       {paymentLabel(order.pagamento)}
-                      {order.pago && (
-                        <span className="admin-table__note">Pago</span>
+                      {(order.pago || order.valorPago > 0) && (
+                        <span className="admin-table__note">{paidLabel(order)}</span>
                       )}
                     </td>
                     <td>
@@ -308,9 +313,18 @@ function AdminOrdersPage() {
     <>
       <div className="page-actions">
         <h1>Pedidos</h1>
-        <button type="button" className="btn btn--secondary" onClick={orders.reload}>
-          Atualizar
-        </button>
+        <div className="form-actions">
+          <Link to="/admin/pedidos/novo" className="btn">
+            Novo pedido
+          </Link>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            onClick={orders.reload}
+          >
+            Atualizar
+          </button>
+        </div>
       </div>
 
       <div className="preset-list" role="group" aria-label="Filtros rápidos">

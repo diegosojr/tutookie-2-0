@@ -14,6 +14,9 @@ import { formatPrice } from '../../utils/format.js'
 import {
   STATUS_OPTIONS,
   isPickup,
+  formatStreet,
+  hasPhone,
+  paidLabel,
   statusLabel,
   statusTagClass,
   formatDateTime,
@@ -115,9 +118,14 @@ function AdminOrderDetailPage() {
       <div className="page-actions">
         <h1>Pedido nº {item.numero}</h1>
         <div className="form-actions">
+          {item.status !== 'cancelado' && (
+            <Link to={`/admin/pedidos/${item.id}/editar`} className="btn">
+              Editar pedido
+            </Link>
+          )}
           <button
             type="button"
-            className="btn"
+            className="btn btn--secondary"
             onClick={() => run(() => printOrder(item, images.logo))}
             disabled={saving}
           >
@@ -182,21 +190,23 @@ function AdminOrderDetailPage() {
             </div>
             <div>
               <dt>Telefone</dt>
-              <dd>{formatPhone(item.cliente.telefone)}</dd>
+              <dd>{formatPhone(item.cliente.telefone) || 'Não informado'}</dd>
             </div>
             <div>
               <dt>Pedidos na loja</dt>
               <dd>{item.pedidosDoCliente}</dd>
             </div>
           </dl>
-          <a
-            className="btn btn--secondary btn--small"
-            href={contactLink}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Chamar no WhatsApp
-          </a>
+          {hasPhone(item) && (
+            <a
+              className="btn btn--secondary btn--small"
+              href={contactLink}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Chamar no WhatsApp
+            </a>
+          )}
         </section>
 
         <section className="detail-card" aria-labelledby="entrega-title">
@@ -207,13 +217,12 @@ function AdminOrderDetailPage() {
                 <div>
                   <dt>Endereço</dt>
                   <dd>
-                    {address.rua}, {address.numero}
-                    {address.complemento ? ` (${address.complemento})` : ''}
+                    {formatStreet(address) || 'Não informado'}
                   </dd>
                 </div>
                 <div>
                   <dt>Bairro</dt>
-                  <dd>{address.bairro}</dd>
+                  <dd>{address.bairro || 'Não informado'}</dd>
                 </div>
                 <div>
                   <dt>Ponto de referência</dt>
@@ -233,7 +242,8 @@ function AdminOrderDetailPage() {
               <dt>Pagamento</dt>
               <dd>
                 {paymentLabel(item.pagamento)} ·{' '}
-                {item.pago ? 'Pago' : 'A pagar'}
+                {paidLabel(item)}
+                {item.valorPago > 0 && ` (já pagou ${formatPrice(item.valorPago)})`}
                 {describeChange(item) && (
                   <>
                     <br />
@@ -255,7 +265,11 @@ function AdminOrderDetailPage() {
             onClick={handlePayment}
             disabled={saving}
           >
-            {item.pago ? 'Marcar como a pagar' : 'Marcar como pago'}
+            {item.pago
+              ? 'Marcar como a pagar'
+              : item.valorPago > 0
+                ? 'Recebi o que faltava'
+                : 'Marcar como pago'}
           </button>
         </section>
       </div>

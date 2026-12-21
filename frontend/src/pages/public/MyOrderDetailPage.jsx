@@ -10,6 +10,7 @@ import {
 } from '../../utils/whatsapp.js'
 import {
   formatAddress,
+  paidLabel,
   formatDateTime,
   isPickup,
   statusLabel,
@@ -104,7 +105,7 @@ function MyOrderDetailPage() {
             <dt>Pagamento</dt>
             <dd>
               {paymentLabel(item.pagamento)}
-              {item.pago && ' · Pago'}
+              {(item.pago || item.valorPago > 0) && ` · ${paidLabel(item)}`}
               {describeChange(item) && ` · ${describeChange(item)}`}
             </dd>
           </div>

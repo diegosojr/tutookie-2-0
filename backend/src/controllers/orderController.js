@@ -352,8 +352,10 @@ export async function listMyOrders(req, res) {
 
 // Junta ao pedido quantas compras o cliente já fez na loja (aparece no cupom
 // impresso). Conta pelo telefone e, se estava logado, também pela conta.
-async function withCustomerTotal(order) {
-  const same = [{ 'cliente.telefone': order.cliente.telefone }]
+export async function withCustomerTotal(order) {
+  const { telefone } = order.cliente
+  // Sem telefone (pedido lançado pela loja), conta só o próprio pedido
+  const same = [telefone ? { 'cliente.telefone': telefone } : { _id: order._id }]
   if (order.usuario) same.push({ usuario: order.usuario })
   const pedidosDoCliente = await Order.countDocuments({
     $or: same,
@@ -409,7 +411,7 @@ export async function updateOrderPayment(req, res) {
   }
   const order = await Order.findByIdAndUpdate(
     req.params.id,
-    { $set: { pago: req.body.pago } },
+    { $set: { pago: req.body.pago, valorPago: 0 } },
     { returnDocument: 'after' },
   )
   if (!order) throw httpError(404, NOT_FOUND)
@@ -460,7 +462,14 @@ export async function updateOrderStatus(req, res) {
           pago: {
             $or: [
               { $ifNull: ['$pago', false] },
-              { $and: [accepts, { $eq: ['$pagamento', 'pix'] }] },
+              // Se pagou só uma parte, continua faltando o resto
+              {
+                $and: [
+                  accepts,
+                  { $eq: ['$pagamento', 'pix'] },
+                  { $eq: [{ $ifNull: ['$valorPago', 0] }, 0] },
+                ],
+              },
             ],
           },
           naFilaDeImpressao:

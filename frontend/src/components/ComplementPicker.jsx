@@ -14,7 +14,7 @@ function ruleText(group) {
 }
 
 // O cliente escolhe o tamanho e os complementos do produto.
-function ComplementPicker({ product, onAdd }) {
+function ComplementPicker({ product, onAdd, actionLabel = 'Adicionar ao carrinho' }) {
   const groups = product.complementos
   // { idDoGrupo: [ids marcados] }. Opção única e obrigatória já vem marcada.
   const [selected, setSelected] = useState(() =>
@@ -106,7 +106,7 @@ function ComplementPicker({ product, onAdd }) {
       })}
 
       <button type="button" className="btn" onClick={handleAdd}>
-        Adicionar ao carrinho
+        {actionLabel}
         {!missing && ` · ${formatPrice(getFinalPrice(product, chosen))}`}
       </button>
     </div>

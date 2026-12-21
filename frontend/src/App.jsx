@@ -28,6 +28,7 @@ import AdminCategoriesPage from './pages/admin/AdminCategoriesPage.jsx'
 import AdminCategoryFormPage from './pages/admin/AdminCategoryFormPage.jsx'
 import AdminOrganizePage from './pages/admin/AdminOrganizePage.jsx'
 import AdminOrdersPage from './pages/admin/AdminOrdersPage.jsx'
+import AdminOrderFormPage from './pages/admin/AdminOrderFormPage.jsx'
 import AdminOrderDetailPage from './pages/admin/AdminOrderDetailPage.jsx'
 import AdminNeighborhoodsPage from './pages/admin/AdminNeighborhoodsPage.jsx'
 import AdminNeighborhoodFormPage from './pages/admin/AdminNeighborhoodFormPage.jsx'
@@ -119,6 +120,8 @@ function App() {
               element={<AdminCategoryFormPage />}
             />
             <Route path="/admin/pedidos" element={<AdminOrdersPage />} />
+            <Route path="/admin/pedidos/novo" element={<AdminOrderFormPage />} />
+            <Route path="/admin/pedidos/:id/editar" element={<AdminOrderFormPage />} />
             <Route path="/admin/pedidos/:id" element={<AdminOrderDetailPage />} />
             <Route path="/admin/bairros" element={<AdminNeighborhoodsPage />} />
             <Route

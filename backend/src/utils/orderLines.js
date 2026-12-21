@@ -3,6 +3,9 @@ import Product from '../models/Product.js'
 import { chooseComplements } from './complements.js'
 import { money } from './number.js'
 
+const MAX_QUANTITY = 50
+export const MAX_ADMIN_QUANTITY = 999
+
 const isId = (value) =>
   typeof value === 'string' && mongoose.isObjectIdOrHexString(value)
 
@@ -37,7 +40,7 @@ function readComplementIds(value) {
 }
 
 // Confere se os sabores respeitam as regras do combo cadastradas no painel
-function checkCombo(product, choices, byId) {
+function checkCombo(product, choices, byId, admin) {
   const { quantidade, maxPorSabor, produtos } = product.combo
   const allowed = new Set(produtos.map(String))
   let total = 0
@@ -47,7 +50,7 @@ function checkCombo(product, choices, byId) {
     if (!allowed.has(id) || !option || option.combo) {
       return `Um sabor escolhido não faz mais parte do "${product.nome}". ${COMBO_CHANGED}`
     }
-    if (!option.disponivel) {
+    if (!option.disponivel && !admin) {
       return `O sabor "${option.nome}" não está disponível. ${COMBO_CHANGED}`
     }
     if (maxPorSabor > 0 && quantity > maxPorSabor) {
@@ -63,7 +66,9 @@ function checkCombo(product, choices, byId) {
 
 // Transforma os itens enviados pelo site em linhas do pedido, com os preços
 // do banco. Devolve { error } se houver problema em algum item.
-export async function buildLines(itens) {
+// "admin": a loja pode lançar produto indisponível e quantidades maiores.
+export async function buildLines(itens, { admin = false } = {}) {
+  const maxQuantity = admin ? MAX_ADMIN_QUANTITY : MAX_QUANTITY
   if (!Array.isArray(itens) || itens.length === 0) {
     return { error: 'Seu carrinho está vazio.' }
   }
@@ -80,9 +85,9 @@ export async function buildLines(itens) {
       !isId(item?.produtoId) ||
       !Number.isInteger(quantity) ||
       quantity < 1 ||
-      quantity > 50
+      quantity > maxQuantity
     ) {
-      return { error: 'Há um item inválido no carrinho (quantidade de 1 a 50).' }
+      return { error: `Há um item inválido no carrinho (quantidade de 1 a ${maxQuantity}).` }
     }
     const { choices, error } = readChoices(item.escolhas)
     if (error) return { error: 'Há um combo inválido no carrinho.' }
@@ -99,7 +104,7 @@ export async function buildLines(itens) {
       productId: item.produtoId,
       choices,
       complements,
-      quantity: Math.min(previous + quantity, 50),
+      quantity: Math.min(previous + quantity, maxQuantity),
     })
   }
 
@@ -128,11 +133,11 @@ export async function buildLines(itens) {
         error: 'Um dos produtos do carrinho não existe mais. Atualize o carrinho.',
       }
     }
-    if (!product.disponivel) {
+    if (!product.disponivel && !admin) {
       return { error: `O produto "${product.nome}" não está disponível no momento.` }
     }
     if (product.combo) {
-      const error = checkCombo(product, choices, byId)
+      const error = checkCombo(product, choices, byId, admin)
       if (error) return { error }
     }
     const chosen = product.combo

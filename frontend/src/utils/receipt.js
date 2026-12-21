@@ -1,6 +1,6 @@
 import { describeComplements } from './complements.js'
 import { formatPrice } from './format.js'
-import { formatDateTime, formatPhone, isPickup } from './orders.js'
+import { formatDateTime, formatPhone, isPickup, paidLabel } from './orders.js'
 import { describeChange, paymentLabel } from './whatsapp.js'
 import { TIME_ZONE } from './schedule.js'
 
@@ -55,11 +55,12 @@ function formatDelivery(iso) {
 function addressBlock(order) {
   if (isPickup(order)) return '<h2>RETIRAR NO LOCAL</h2>'
   const { rua, numero, complemento, bairro, referencia } = order.endereco
+  const street = [rua, numero].filter(Boolean).join(', ')
   return [
     '<h2>ENTREGA</h2>',
-    line(`${rua}, ${numero}`, 'strong'),
+    line(street || 'Endereço não informado', 'strong'),
     complemento && line(`Compl.: ${complemento}`),
-    line(`Bairro: ${bairro}`, 'strong'),
+    bairro && line(`Bairro: ${bairro}`, 'strong'),
     referencia && line(`Ref.: ${referencia}`),
   ]
     .filter(Boolean)
@@ -90,7 +91,7 @@ export function buildReceipt(order, { logo, ...settings }) {
       `<div class="box">AGENDADO PARA<br>${escapeHtml(formatDelivery(order.agendamento))}</div>`,
     '<hr>',
     line(`Cliente: ${order.cliente.nome}`, 'strong'),
-    line(`Tel.: ${formatPhone(order.cliente.telefone)}`),
+    order.cliente.telefone && line(`Tel.: ${formatPhone(order.cliente.telefone)}`),
     customerOrders > 0 &&
       line(`${customerOrders} ${customerOrders === 1 ? 'pedido' : 'pedidos'} na loja`),
     '<hr>',
@@ -102,14 +103,15 @@ export function buildReceipt(order, { logo, ...settings }) {
     row('Quantidade de itens', total),
     row('Subtotal', formatPrice(order.subtotal)),
     order.desconto > 0 &&
-      row(`Desconto (${order.cupom?.codigo ?? 'cupom'})`, `-${formatPrice(order.desconto)}`),
+      row(`Desconto${order.cupom ? ` (${order.cupom.codigo})` : ''}`, `-${formatPrice(order.desconto)}`),
     !isPickup(order) &&
       row('Entrega', order.taxaEntrega > 0 ? formatPrice(order.taxaEntrega) : 'Grátis'),
     row('TOTAL', formatPrice(order.total), 'total'),
     '<hr>',
     '<h2>PAGAMENTO</h2>',
     line(paymentLabel(order.pagamento), 'center strong'),
-    `<div class="box">${order.pago ? 'PAGO' : 'A PAGAR'}</div>`,
+    `<div class="box">${escapeHtml(paidLabel(order).toUpperCase())}</div>`,
+    order.valorPago > 0 && line(`Já pagou ${formatPrice(order.valorPago)}`, 'center'),
     change && line(change, 'center'),
     order.observacao && `<hr><h2>OBSERVAÇÃO</h2>${line(order.observacao)}`,
   ]

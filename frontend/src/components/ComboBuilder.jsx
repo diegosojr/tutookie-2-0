@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 // O cliente escolhe os sabores do combo, seguindo as regras do painel:
 // quantidade total e máximo de itens do mesmo sabor (0 = sem limite).
-function ComboBuilder({ product, onAdd }) {
+function ComboBuilder({ product, onAdd, actionLabel = 'Adicionar ao carrinho' }) {
   const { quantidade: size, maxPorSabor, opcoes } = product.combo
   const [amounts, setAmounts] = useState({})
 
@@ -112,7 +112,7 @@ function ComboBuilder({ product, onAdd }) {
           onClick={handleAdd}
           disabled={missing !== 0}
         >
-          Adicionar ao carrinho
+          {actionLabel}
         </button>
       </div>
     </section>

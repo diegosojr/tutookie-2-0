@@ -62,7 +62,11 @@ const COLUMNS = [
   ['Bairro', (o) => o.endereco?.bairro],
   ['Itens', (o) => o.itens.map(describeItem).join(', ')],
   ['Pagamento', (o) => PAYMENT_LABELS[o.pagamento] ?? o.pagamento],
-  ['Pago', (o) => (o.pago ? 'Sim' : 'Não')],
+  ['Pago', (o) => (o.pago ? 'Sim' : o.valorPago > 0 ? 'Em parte' : 'Não')],
+  [
+    'Falta receber',
+    (o) => (o.pago || o.status === 'cancelado' ? '' : price(o.total - (o.valorPago ?? 0))),
+  ],
   ['Troco para', (o) => (o.trocoPara ? price(o.trocoPara) : '')],
   ['Subtotal', (o) => price(o.subtotal)],
   ['Cupom', (o) => o.cupom?.codigo],

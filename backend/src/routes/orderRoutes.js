@@ -15,6 +15,7 @@ import {
   takeFromPrintQueue,
   updateOrderPayment,
 } from '../controllers/orderController.js'
+import { createManualOrder, editOrder } from '../controllers/manualOrderController.js'
 
 const router = Router()
 
@@ -27,6 +28,14 @@ const orderLimit = rateLimit({
 // Comprar não exige login (se estiver logado, o pedido fica na conta)
 router.post('/', orderLimit, optionalAuth, asyncHandler(createOrder))
 
+// Pedido lançado pela loja no painel
+router.post(
+  '/manual',
+  authenticate,
+  authorize('admin'),
+  asyncHandler(createManualOrder),
+)
+
 // "/meus", "/alertas" e "/exportar" precisam vir ANTES de "/:id"
 router.get('/meus', authenticate, asyncHandler(listMyOrders))
 router.get(
@@ -38,6 +47,7 @@ router.get(
 router.get('/alertas', authenticate, authorize('admin'), asyncHandler(getAlerts))
 router.get('/', authenticate, authorize('admin'), asyncHandler(listOrders))
 router.get('/:id', authenticate, asyncHandler(getOrder))
+router.put('/:id', authenticate, authorize('admin'), asyncHandler(editOrder))
 router.patch(
   '/:id/status',
   authenticate,

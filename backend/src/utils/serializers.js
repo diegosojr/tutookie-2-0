@@ -157,6 +157,9 @@ export function toOrder(order) {
     total: o.total,
     pagamento: o.pagamento,
     pago: o.pago ?? false,
+    // Só no pagamento em parte (zero = não pagou nada, ou pagou tudo)
+    valorPago: o.pago ? 0 : (o.valorPago ?? 0),
+    edicoes: o.edicoes ?? 0,
     trocoPara: o.trocoPara ?? null,
     status: o.status,
     observacao: o.observacao ?? '',

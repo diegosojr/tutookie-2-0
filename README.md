@@ -45,7 +45,7 @@ Cupom (vale para o site todo, para categorias ou para produtos escolhidos)
 | **Categoria** | `nome` (único), `descricao`, `ordem` (posição na loja) |
 | **Produto** | `nome` (único), `descricao`, `preco`, `precoPromocional`, `imagem`, `categoria` (referência), `etiqueta`, `disponivel`, `porEncomenda`, `antecedenciaHoras`, `ordem` (posição na loja), `combo` (só nos combos: `quantidade`, `maxPorSabor` e `produtos`), `complementos` (grupos de tamanhos, que definem o preço, ou de adicionais, que somam a ele) |
 | **Usuário** | `nome`, `email` (único), `senha` (guardada com hash), `perfil` |
-| **Pedido** | `numero` (sequencial), `usuario`, `cliente`, `tipoEntrega`, `endereco` (com `referencia`), `itens` (com `escolhas` nos combos e `complementos` nos produtos), `subtotal`, `cupom`, `desconto`, `taxaEntrega`, `total`, `pagamento`, `trocoPara`, `pago`, `status`, `agendamento`, `observacao` |
+| **Pedido** | `numero` (sequencial), `usuario`, `cliente`, `tipoEntrega`, `endereco` (com `referencia`), `itens` (com `escolhas` nos combos e `complementos` nos produtos), `subtotal`, `cupom`, `desconto`, `taxaEntrega`, `total`, `pagamento`, `trocoPara`, `pago`, `valorPago` (pagamento em parte), `status`, `agendamento`, `observacao`, `edicoes` |
 | **Cupom** | `codigo` (único), `tipo`, `valor`, `escopo`, `categorias`, `produtos`, `pedidoMinimo`, `validoAte`, `limiteUsos`, `usos`, `ativo` |
 | **Bairro** | `nome` (único), `taxa`, `ativo` |
 | **Loja** | `whatsapp`, `pixChave`, `pixNome`, `horarios` (7 dias), `fechadaTemporariamente`, `retiradaAtiva`, `retiradaEndereco`, `retiradaReferencia` |
@@ -198,6 +198,8 @@ Base: `http://localhost:3000/api`. Documentação interativa: `http://localhost:
 | `GET /bairros` | Público | Lista bairros e taxas de entrega |
 | `POST`, `PUT` e `DELETE /bairros` | Admin | Gerencia os bairros |
 | `POST /pedidos` | Público | Cria um pedido (visitante ou cliente logado) |
+| `POST /pedidos/manual` | Admin | Cria um pedido pelo painel (WhatsApp, balcão) |
+| `PUT /pedidos/:id` | Admin | Edita os itens, os dados e os valores de um pedido |
 | `GET /pedidos/meus` | Logado | Histórico do cliente, com paginação |
 | `GET /pedidos/:id` | Dono ou admin | Detalha um pedido |
 | `GET /pedidos` | Admin | Lista pedidos com filtros, totais e paginação |
@@ -331,6 +333,7 @@ Outras regras:
 | `/admin/bairros`, `/admin/bairros/novo` e `/admin/bairros/:id/editar` | Bairros e taxas de entrega | Admin |
 | `/admin/horarios` | Horário de funcionamento | Admin |
 | `/admin/loja` | WhatsApp, chave Pix e retirada no local | Admin |
+| `/admin/pedidos/novo` e `/admin/pedidos/:id/editar` | Pedido manual e edição do pedido | Admin |
 | `/admin/impressora` | Impressão automática e som dos pedidos | Admin |
 | `/admin/configuracoes` | Logomarca, banner e ícone da aba | Admin |
 | `*` | Página 404 | Pública |
@@ -397,6 +400,14 @@ O script também desliga o rodapé do Chrome no painel, que fazia a impressora p
 - **Onde vale:** no site todo, em categorias ou em produtos específicos. Em produto em promoção, o desconto é sobre o preço promocional.
 - **Opções:** ativar e desativar, pedido mínimo, validade e limite total de usos.
 - Cada pedido aceita **um** cupom. O servidor confere e calcula o desconto, que nunca passa do valor dos produtos. Cancelar um pedido devolve o uso do cupom.
+
+### Pedido manual e edição
+
+- **Novo pedido**, na tela Pedidos, cadastra uma venda feita fora do site. Só o nome e os produtos são obrigatórios: telefone, endereço e data são opcionais, e não valem o horário da loja nem a antecedência. Não toca o aviso de pedido novo.
+- **Editar pedido**, na tela do pedido, muda quantidades, produtos, dados, entrega, desconto e pagamento. Itens antigos mantêm o preço da época; itens novos entram com o preço atual. Pedido cancelado não pode ser editado.
+- Se o cliente já tinha pago e o total aumentou, o pedido mostra **quanto falta receber**, também no cupom impresso e na planilha.
+- O desconto de cupom não é recalculado na edição: ajuste o valor se precisar.
+- Se dois aparelhos editarem o mesmo pedido, só a primeira edição vale; o outro recebe um aviso.
 
 ### Relatório de pedidos
 

@@ -60,7 +60,8 @@ const orderSchema = new mongoose.Schema(
     usuario: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     cliente: {
       nome: { type: String, required: true },
-      telefone: { type: String, required: true },
+      // Vazio só nos pedidos lançados pela loja
+      telefone: { type: String, default: '' },
     },
     tipoEntrega: { type: String, enum: DELIVERY_TYPES, default: 'entrega' },
     // Vazio quando o cliente retira no local (o controller exige na entrega)
@@ -81,6 +82,8 @@ const orderSchema = new mongoose.Schema(
     total: { type: Number, required: true },
     pagamento: { type: String, enum: PAYMENTS, required: true },
     pago: { type: Boolean, default: false },
+    // Pagou uma parte: quanto já pagou (só vale com "pago" desmarcado)
+    valorPago: { type: Number, default: 0 },
     // Dinheiro: valor que o cliente vai entregar (vazio = não precisa de troco)
     trocoPara: { type: Number, default: null },
     status: { type: String, enum: STATUSES, default: 'novo' },
@@ -88,6 +91,8 @@ const orderSchema = new mongoose.Schema(
     naFilaDeImpressao: { type: Boolean, default: false },
     aceitoEm: { type: Date, default: null },
     observacao: { type: String, default: '' },
+    // Quantas vezes a loja editou o pedido
+    edicoes: { type: Number, default: 0 },
     // Entrega agendada (vazio = o quanto antes)
     agendamento: { type: Date, default: null },
   },

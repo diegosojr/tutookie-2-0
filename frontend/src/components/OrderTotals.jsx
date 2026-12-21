@@ -3,7 +3,9 @@ import { isPickup } from '../utils/orders.js'
 
 // Subtotal, desconto, entrega e total de um pedido já feito.
 function OrderTotals({ order }) {
-  const freeShipping = order.cupom?.tipo === 'frete_gratis'
+  const freeShipping =
+    order.cupom?.tipo === 'frete_gratis' && order.taxaEntrega === 0
+  const { bairro } = order.endereco
 
   return (
     <>
@@ -13,7 +15,7 @@ function OrderTotals({ order }) {
       </p>
       {order.desconto > 0 && (
         <p className="summary__row summary__row--discount">
-          <span>Desconto (cupom {order.cupom?.codigo})</span>
+          <span>Desconto{order.cupom && ` (cupom ${order.cupom.codigo})`}</span>
           <span>− {formatPrice(order.desconto)}</span>
         </p>
       )}
@@ -21,7 +23,7 @@ function OrderTotals({ order }) {
         <span>
           {isPickup(order)
             ? 'Retirada no local'
-            : `Entrega (${order.endereco.bairro})`}
+            : `Entrega${bairro ? ` (${bairro})` : ''}`}
         </span>
         <span>
           {isPickup(order)

@@ -102,6 +102,11 @@ export function toLocalDateString(instant) {
   return new Date(instant - 3 * HOUR).toISOString().slice(0, 10)
 }
 
+// "14:30", no horário da loja
+export function toLocalTimeString(iso) {
+  return new Date(new Date(iso).getTime() - 3 * HOUR).toISOString().slice(11, 16)
+}
+
 const weekdayOf = (dateText) => new Date(`${dateText}T00:00:00Z`).getUTCDay()
 
 const slotToDate = (dateText, timeText) =>

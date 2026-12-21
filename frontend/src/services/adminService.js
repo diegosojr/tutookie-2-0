@@ -61,6 +61,15 @@ export async function getOrderById(id) {
   }
 }
 
+// Pedido lançado pela loja
+export function createManualOrder(data) {
+  return request('/pedidos/manual', { method: 'POST', body: data })
+}
+
+export function editOrder(id, data) {
+  return request(`/pedidos/${encodeURIComponent(id)}`, { method: 'PUT', body: data })
+}
+
 // "statusAtual" (opcional): só muda se o pedido ainda estiver nesse status
 export function updateOrderStatus(id, status, statusAtual) {
   return request(`/pedidos/${encodeURIComponent(id)}/status`, {

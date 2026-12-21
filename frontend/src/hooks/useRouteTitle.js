@@ -32,6 +32,8 @@ const TITLES = [
   { match: /^\/admin\/cupons\/[^/]+\/editar$/, title: 'Editar cupom · Admin' },
   { match: /^\/admin\/horarios$/, title: 'Horários · Admin' },
   { match: /^\/admin\/pedidos$/, title: 'Pedidos · Admin' },
+  { match: /^\/admin\/pedidos\/novo$/, title: 'Novo pedido · Admin' },
+  { match: /^\/admin\/pedidos\/[^/]+\/editar$/, title: 'Editar pedido · Admin' },
   { match: /^\/admin\/pedidos\/[^/]+$/, title: 'Pedido · Admin' },
   { match: /^\/admin\/bairros$/, title: 'Bairros · Admin' },
   { match: /^\/admin\/bairros\/novo$/, title: 'Novo bairro · Admin' },

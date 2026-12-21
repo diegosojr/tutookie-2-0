@@ -15,7 +15,7 @@ export const paymentLabel = (payment) => PAYMENT_LABELS[payment] ?? payment
 export function describeChange(order) {
   if (order.pagamento !== 'dinheiro') return ''
   if (!order.trocoPara) return 'Não precisa de troco'
-  return `Troco para ${formatPrice(order.trocoPara)} (troco de ${formatPrice(order.trocoPara - order.total)})`
+  return `Troco para ${formatPrice(order.trocoPara)} (troco de ${formatPrice(order.trocoPara - order.total + (order.valorPago ?? 0))})`
 }
 
 
